@@ -1,0 +1,2399 @@
+use crate::ctype::Decl;
+use crate::registry::{Command, EnumEntry, Extension, Registry, TypeDef};
+use crate::select;
+use indexmap::{IndexMap, IndexSet};
+
+#[derive(Clone)]
+struct ResolvedEnum {
+    entry: EnumEntry,
+    group_name: Option<String>,
+    extension_number: Option<u32>,
+}
+
+struct IndexedEnum {
+    entry: EnumEntry,
+    group_name: Option<String>,
+    extension_number: Option<u32>,
+}
+
+#[derive(Clone)]
+struct BitmaskInfo {
+    bits_name: Option<String>,
+    bits_ty: &'static str,
+}
+
+#[derive(Clone)]
+struct FlagConstant {
+    flags_type: String,
+    assoc_name: String,
+}
+
+#[derive(Clone)]
+struct RustEnumInfo {
+    variants: Vec<RustEnumVariant>,
+}
+
+#[derive(Clone)]
+struct RustEnumVariant {
+    name: String,
+    value: String,
+    features: IndexSet<String>,
+}
+
+struct EmitModule {
+    source_name: String,
+    feature_name: String,
+    guards: IndexSet<String>,
+    types: IndexSet<String>,
+    commands: IndexSet<String>,
+    enums: Vec<ResolvedEnum>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum RequirementExpr {
+    Feature(String),
+    All(Vec<RequirementExpr>),
+    Any(Vec<RequirementExpr>),
+    Not(Box<RequirementExpr>),
+    True,
+    False,
+}
+
+#[derive(Default)]
+struct Ownership {
+    types: IndexMap<String, IndexSet<String>>,
+    consts: IndexMap<String, IndexSet<String>>,
+    enums: IndexMap<String, IndexSet<String>>,
+}
+
+pub fn generate(vk: &Registry, video: &Registry) -> String {
+    let selection = select::select_vulkan(vk, video);
+    let enum_index = enum_index(vk, video, &selection);
+    let modules = emit_modules(vk, video, &selection, &enum_index);
+    let mut ctx = Context::new(vk, video, &modules);
+
+    let mut out = generated_header();
+    out.push('\n');
+    out.push_str("#![allow(non_camel_case_types)]\n");
+    out.push_str("#![allow(non_snake_case)]\n");
+    out.push_str("#![allow(non_upper_case_globals)]\n");
+    out.push_str("#![allow(unused_imports)]\n");
+    out.push_str("#![allow(clippy::missing_safety_doc)]\n\n");
+    out.push_str("use core::ffi::{c_char, c_int, c_ulong, c_void};\n\n");
+
+    emit_feature_requirement_errors(&mut out, vk, &modules);
+    emit_native_types(&mut out, &mut ctx);
+
+    for module in &modules {
+        let module_start = out.len();
+        out.push_str(&format!(
+            "// ---- {} ---------------------------------------\n\n",
+            module.source_name
+        ));
+        let item_start = out.len();
+
+        emit_feature_extension_guards(&mut out, &mut ctx, &module.guards);
+        emit_define_items(&mut out, &mut ctx, vk, &module.types);
+        emit_define_items(&mut out, &mut ctx, video, &module.types);
+        emit_type_aliases(&mut out, &mut ctx, video, false, &module.types);
+        emit_type_aliases(&mut out, &mut ctx, vk, true, &module.types);
+        emit_enum_constants(&mut out, &mut ctx, &module.enums);
+        emit_records(&mut out, &mut ctx, video, false, &module.types);
+        emit_records(&mut out, &mut ctx, vk, true, &module.types);
+        emit_func_pointers(&mut out, &mut ctx, video, &module.types);
+        emit_func_pointers(&mut out, &mut ctx, vk, &module.types);
+        emit_command_pointers(&mut out, &mut ctx, vk, &module.commands);
+
+        if out.len() == item_start {
+            out.truncate(module_start);
+        }
+    }
+
+    out
+}
+
+struct Context {
+    emitted_types: IndexSet<String>,
+    emitted_consts: IndexSet<String>,
+    emitted_flag_consts: IndexSet<String>,
+    const_types: IndexMap<String, String>,
+    ownership: Ownership,
+    enum_widths: IndexMap<String, &'static str>,
+    rust_enums: IndexMap<String, RustEnumInfo>,
+    bitmasks: IndexMap<String, BitmaskInfo>,
+    bit_enums_to_flags: IndexMap<String, String>,
+    flag_constants: IndexMap<String, FlagConstant>,
+    bitflag_macro_entries: IndexSet<String>,
+    video_type_names: IndexSet<String>,
+}
+
+impl Context {
+    fn new(vk: &Registry, video: &Registry, modules: &[EmitModule]) -> Self {
+        let ownership = item_ownership(vk, video, modules);
+        let mut enum_widths = IndexMap::new();
+        for group in video.enum_groups.iter().chain(vk.enum_groups.iter()) {
+            if let Some(name) = &group.name {
+                let ty = match (group.kind.as_str(), group.bitwidth) {
+                    ("bitmask", Some(64)) => "u64",
+                    ("bitmask", _) => "u32",
+                    ("enum", _) => "i32",
+                    _ => "u32",
+                };
+                enum_widths.insert(name.clone(), ty);
+            }
+        }
+        let bitmasks = bitmask_infos(vk);
+        let bit_enums_to_flags = bit_enum_to_flags(vk, &bitmasks);
+        let rust_enums = rust_enum_infos(vk, video, modules, &enum_widths, &bit_enums_to_flags);
+        let (flag_constants, bitflag_macro_entries) =
+            flag_constants(vk, modules, &bit_enums_to_flags);
+        let video_type_names = video.types.iter().map(|ty| ty.name.clone()).collect();
+        Self {
+            emitted_types: IndexSet::new(),
+            emitted_consts: IndexSet::new(),
+            emitted_flag_consts: IndexSet::new(),
+            const_types: IndexMap::new(),
+            ownership,
+            enum_widths,
+            rust_enums,
+            bitmasks,
+            bit_enums_to_flags,
+            flag_constants,
+            bitflag_macro_entries,
+            video_type_names,
+        }
+    }
+
+    fn type_features(&self, name: &str) -> &IndexSet<String> {
+        self.ownership
+            .types
+            .get(name)
+            .unwrap_or_else(|| panic!("type {name} has no feature owner"))
+    }
+
+    fn type_features_opt(&self, name: &str) -> Option<&IndexSet<String>> {
+        self.ownership.types.get(name)
+    }
+
+    fn const_features(&self, name: &str) -> &IndexSet<String> {
+        self.ownership
+            .consts
+            .get(name)
+            .unwrap_or_else(|| panic!("constant {name} has no feature owner"))
+    }
+
+    fn enum_features(&self, name: &str) -> &IndexSet<String> {
+        self.ownership
+            .enums
+            .get(name)
+            .unwrap_or_else(|| panic!("enum entry {name} has no feature owner"))
+    }
+}
+
+fn item_ownership(vk: &Registry, video: &Registry, modules: &[EmitModule]) -> Ownership {
+    let mut ownership = Ownership::default();
+    let mut types: IndexMap<&str, Vec<&TypeDef>> = IndexMap::new();
+    let enum_groups: IndexMap<_, _> = video
+        .enum_groups
+        .iter()
+        .chain(vk.enum_groups.iter())
+        .filter_map(|group| group.name.as_deref().map(|name| (name, group)))
+        .collect();
+    let commands: IndexMap<_, _> = vk
+        .commands
+        .iter()
+        .map(|command| (command.name.as_str(), command))
+        .collect();
+
+    for ty in video.types.iter().chain(vk.types.iter()) {
+        types.entry(ty.name.as_str()).or_default().push(ty);
+    }
+
+    for module in modules {
+        let feature = module.feature_name.as_str();
+
+        for guard in &module.guards {
+            add_owner(&mut ownership.consts, guard, feature);
+        }
+
+        for name in &module.types {
+            if is_native(name) {
+                add_owner(&mut ownership.types, name, feature);
+            }
+            if let Some(defs) = types.get(name.as_str()) {
+                for ty in defs {
+                    add_type_owners(&mut ownership, &enum_groups, ty, feature);
+                }
+            }
+        }
+
+        for command_name in &module.commands {
+            add_owner(
+                &mut ownership.types,
+                &format!("PFN_{command_name}"),
+                feature,
+            );
+            let command = commands
+                .get(command_name.as_str())
+                .copied()
+                .unwrap_or_else(|| panic!("unknown command {command_name}"));
+            let signature = resolve_command_signature(command, &commands);
+            if let Some(proto) = &signature.proto {
+                add_decl_owners(&mut ownership, proto, feature);
+            }
+            for param in &signature.params {
+                add_decl_owners(&mut ownership, param, feature);
+            }
+        }
+
+        for resolved in &module.enums {
+            add_owner(&mut ownership.enums, &resolved.entry.name, feature);
+            add_owner(&mut ownership.consts, &resolved.entry.name, feature);
+        }
+    }
+
+    ownership
+}
+
+fn add_type_owners(
+    ownership: &mut Ownership,
+    enum_groups: &IndexMap<&str, &crate::registry::EnumGroup>,
+    ty: &TypeDef,
+    feature: &str,
+) {
+    if !select::api_matches(ty.api.as_deref()) {
+        return;
+    }
+
+    if ty.category == "define" {
+        add_owner(&mut ownership.consts, &ty.name, feature);
+        return;
+    }
+
+    add_owner(&mut ownership.types, &ty.name, feature);
+
+    if ty.category == "handle"
+        && !ty
+            .handle_macro
+            .as_deref()
+            .is_some_and(|name| name == "VK_DEFINE_NON_DISPATCHABLE_HANDLE")
+    {
+        add_owner(&mut ownership.types, &format!("{}_T", ty.name), feature);
+    }
+
+    if ty.category == "enum" {
+        add_enum_group_owners(ownership, enum_groups, &ty.name, feature);
+    }
+
+    if ty.category == "bitmask"
+        && let Some(bits_name) = ty.bitvalues.as_deref().or(ty.requires.as_deref())
+    {
+        add_enum_group_owners(ownership, enum_groups, bits_name, feature);
+    }
+
+    if let Some(decl) = &ty.underlying_decl {
+        add_decl_owners(ownership, decl, feature);
+    }
+    for member in &ty.members {
+        add_decl_owners(ownership, member, feature);
+    }
+    if let Some(func) = &ty.func {
+        add_decl_owners(ownership, &func.proto, feature);
+        for param in &func.params {
+            add_decl_owners(ownership, param, feature);
+        }
+    }
+}
+
+fn add_enum_group_owners(
+    ownership: &mut Ownership,
+    enum_groups: &IndexMap<&str, &crate::registry::EnumGroup>,
+    group_name: &str,
+    feature: &str,
+) {
+    let Some(group) = enum_groups.get(group_name).copied() else {
+        return;
+    };
+    for entry in &group.entries {
+        if select::api_matches(entry.api.as_deref()) {
+            add_owner(&mut ownership.enums, &entry.name, feature);
+            add_owner(&mut ownership.consts, &entry.name, feature);
+        }
+    }
+}
+
+fn add_decl_owners(ownership: &mut Ownership, decl: &Decl, feature: &str) {
+    if select::api_matches(decl.api.as_deref()) && is_native(&decl.base) {
+        add_owner(&mut ownership.types, &decl.base, feature);
+    }
+}
+
+fn add_owner(map: &mut IndexMap<String, IndexSet<String>>, name: &str, feature: &str) {
+    map.entry(name.to_string())
+        .or_default()
+        .insert(feature.to_string());
+}
+
+fn rust_enum_infos(
+    vk: &Registry,
+    video: &Registry,
+    modules: &[EmitModule],
+    enum_widths: &IndexMap<String, &'static str>,
+    bit_enums_to_flags: &IndexMap<String, String>,
+) -> IndexMap<String, RustEnumInfo> {
+    let real_groups = real_enum_group_names(vk, video, bit_enums_to_flags);
+    let mut infos = IndexMap::new();
+    let mut seen_entries: IndexMap<String, IndexSet<String>> = IndexMap::new();
+    let mut seen_variants: IndexMap<String, IndexMap<String, String>> = IndexMap::new();
+    let mut seen_values: IndexMap<String, IndexMap<String, String>> = IndexMap::new();
+
+    for module in modules {
+        for resolved in &module.enums {
+            let Some(group_name) = &resolved.group_name else {
+                continue;
+            };
+            if !real_groups.contains(group_name) {
+                continue;
+            }
+            insert_rust_enum_variant(
+                &mut infos,
+                &mut seen_entries,
+                &mut seen_variants,
+                &mut seen_values,
+                enum_widths,
+                group_name,
+                &resolved.entry,
+                resolved.extension_number,
+                &module.feature_name,
+            );
+        }
+    }
+
+    infos
+}
+
+fn real_enum_group_names(
+    vk: &Registry,
+    video: &Registry,
+    bit_enums_to_flags: &IndexMap<String, String>,
+) -> IndexSet<String> {
+    video
+        .enum_groups
+        .iter()
+        .chain(vk.enum_groups.iter())
+        .filter(|group| group.kind == "enum")
+        .filter_map(|group| group.name.as_ref())
+        .filter(|name| !bit_enums_to_flags.contains_key(*name))
+        .cloned()
+        .collect()
+}
+
+fn insert_rust_enum_variant(
+    infos: &mut IndexMap<String, RustEnumInfo>,
+    seen_entries: &mut IndexMap<String, IndexSet<String>>,
+    seen_variants: &mut IndexMap<String, IndexMap<String, String>>,
+    seen_values: &mut IndexMap<String, IndexMap<String, String>>,
+    enum_widths: &IndexMap<String, &'static str>,
+    group_name: &str,
+    entry: &EnumEntry,
+    extension_number: Option<u32>,
+    feature_name: &str,
+) {
+    if !select::api_matches(entry.api.as_deref()) || entry.alias.is_some() {
+        return;
+    }
+    if !seen_entries
+        .entry(group_name.to_string())
+        .or_default()
+        .insert(entry.name.clone())
+    {
+        if let Some(info) = infos.get_mut(group_name)
+            && let Some(variant) = info.variants.iter_mut().find(|variant| {
+                variant.value
+                    == const_value_from_widths(
+                        enum_widths,
+                        entry,
+                        Some(group_name),
+                        extension_number,
+                    )
+            })
+        {
+            variant.features.insert(feature_name.to_string());
+        }
+        return;
+    }
+
+    let variant_name = enum_variant_name(group_name, &entry.name);
+    let value = const_value_from_widths(enum_widths, entry, Some(group_name), extension_number);
+
+    if let Some(existing) = seen_variants
+        .entry(group_name.to_string())
+        .or_default()
+        .insert(variant_name.clone(), entry.name.clone())
+    {
+        panic!(
+            "enum {group_name} generates duplicate Rust variant {variant_name} for {existing} and {}",
+            entry.name
+        );
+    }
+    if let Some(existing) = seen_values
+        .entry(group_name.to_string())
+        .or_default()
+        .insert(value.clone(), entry.name.clone())
+    {
+        panic!(
+            "enum {group_name} has duplicate discriminant {value} for {existing} and {}",
+            entry.name
+        );
+    }
+
+    infos
+        .entry(group_name.to_string())
+        .or_insert_with(|| RustEnumInfo {
+            variants: Vec::new(),
+        })
+        .variants
+        .push(RustEnumVariant {
+            name: variant_name,
+            value,
+            features: IndexSet::from([feature_name.to_string()]),
+        });
+}
+
+fn bitmask_infos(vk: &Registry) -> IndexMap<String, BitmaskInfo> {
+    let mut infos = IndexMap::new();
+    for ty in &vk.types {
+        if ty.category == "bitmask" && ty.alias.is_none() && select::api_matches(ty.api.as_deref())
+        {
+            infos.insert(
+                ty.name.clone(),
+                BitmaskInfo {
+                    bits_name: ty.bitvalues.clone().or_else(|| ty.requires.clone()),
+                    bits_ty: bitmask_bits_ty(ty.underlying_type.as_deref()),
+                },
+            );
+        }
+    }
+    infos
+}
+
+fn bit_enum_to_flags(
+    vk: &Registry,
+    bitmasks: &IndexMap<String, BitmaskInfo>,
+) -> IndexMap<String, String> {
+    let mut map = IndexMap::new();
+    for (flags_name, info) in bitmasks {
+        if let Some(bits_name) = &info.bits_name {
+            map.entry(bits_name.clone())
+                .or_insert_with(|| flags_name.clone());
+        }
+    }
+
+    let enum_aliases: IndexMap<_, _> = vk
+        .types
+        .iter()
+        .filter(|ty| ty.category == "enum")
+        .filter_map(|ty| {
+            ty.alias
+                .as_ref()
+                .map(|alias| (ty.name.clone(), alias.clone()))
+        })
+        .collect();
+
+    loop {
+        let mut changed = false;
+        for (name, alias) in &enum_aliases {
+            if map.contains_key(name) {
+                continue;
+            }
+            if let Some(flags_name) = map.get(alias).cloned() {
+                map.insert(name.clone(), flags_name);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    map
+}
+
+fn flag_constants(
+    vk: &Registry,
+    modules: &[EmitModule],
+    bit_enums_to_flags: &IndexMap<String, String>,
+) -> (IndexMap<String, FlagConstant>, IndexSet<String>) {
+    let mut constants = IndexMap::new();
+    let mut macro_entries = IndexSet::new();
+    let mut used_names: IndexMap<String, IndexSet<String>> = IndexMap::new();
+
+    for group in &vk.enum_groups {
+        let Some(group_name) = &group.name else {
+            continue;
+        };
+        let Some(flags_type) = bit_enums_to_flags.get(group_name) else {
+            continue;
+        };
+        if group.kind != "bitmask" {
+            continue;
+        }
+        for entry in &group.entries {
+            if !select::api_matches(entry.api.as_deref()) {
+                continue;
+            }
+            insert_flag_constant(
+                &mut constants,
+                &mut used_names,
+                flags_type,
+                group_name,
+                &entry.name,
+            );
+            macro_entries.insert(entry.name.clone());
+        }
+    }
+
+    for module in modules {
+        for resolved in &module.enums {
+            let Some(group_name) = &resolved.group_name else {
+                continue;
+            };
+            let Some(flags_type) = bit_enums_to_flags.get(group_name) else {
+                continue;
+            };
+            if !select::api_matches(resolved.entry.api.as_deref()) {
+                continue;
+            }
+            insert_flag_constant(
+                &mut constants,
+                &mut used_names,
+                flags_type,
+                group_name,
+                &resolved.entry.name,
+            );
+        }
+    }
+
+    (constants, macro_entries)
+}
+
+fn insert_flag_constant(
+    constants: &mut IndexMap<String, FlagConstant>,
+    used_names: &mut IndexMap<String, IndexSet<String>>,
+    flags_type: &str,
+    group_name: &str,
+    enum_name: &str,
+) {
+    if constants.contains_key(enum_name) {
+        return;
+    }
+
+    let proposed = flag_assoc_name(group_name, enum_name);
+    let used = used_names.entry(flags_type.to_string()).or_default();
+    let assoc_name = if used.insert(proposed.clone()) {
+        proposed
+    } else {
+        let fallback = full_flag_assoc_name(enum_name);
+        if used.insert(fallback.clone()) {
+            fallback
+        } else {
+            let mut idx = 2usize;
+            loop {
+                let name = format!("{fallback}_{idx}");
+                if used.insert(name.clone()) {
+                    break name;
+                }
+                idx += 1;
+            }
+        }
+    };
+
+    constants.insert(
+        enum_name.to_string(),
+        FlagConstant {
+            flags_type: flags_type.to_string(),
+            assoc_name,
+        },
+    );
+}
+
+fn bitmask_bits_ty(base: Option<&str>) -> &'static str {
+    match base.unwrap_or("VkFlags") {
+        "VkFlags64" | "uint64_t" => "u64",
+        _ => "u32",
+    }
+}
+
+fn flag_assoc_name(group_name: &str, enum_name: &str) -> String {
+    let group_prefix = bitflag_group_prefix(group_name);
+    let mut name = enum_name
+        .strip_prefix("VK_")
+        .unwrap_or(enum_name)
+        .to_string();
+    if let Some(rest) = name.strip_prefix(&format!("{group_prefix}_")) {
+        name = rest.to_string();
+    }
+    trim_bit_suffix(&name)
+}
+
+fn full_flag_assoc_name(enum_name: &str) -> String {
+    trim_bit_suffix(enum_name.strip_prefix("VK_").unwrap_or(enum_name))
+}
+
+fn enum_variant_name(group_name: &str, enum_name: &str) -> String {
+    let mut name = enum_name
+        .strip_prefix("VK_")
+        .unwrap_or(enum_name)
+        .to_string();
+    let group = group_name.strip_prefix("Vk").unwrap_or(group_name);
+    let mut group_words: Vec<String> = camel_to_upper_snake(group)
+        .split('_')
+        .filter(|word| !word.is_empty())
+        .map(ToOwned::to_owned)
+        .collect();
+    let mut suffix_words = Vec::new();
+    while group_words
+        .last()
+        .is_some_and(|word| is_vendor_suffix(word))
+    {
+        suffix_words.push(group_words.pop().unwrap());
+    }
+
+    if !group_words.is_empty() {
+        let prefix = group_words.join("_");
+        if let Some(rest) = name.strip_prefix(&format!("{prefix}_")) {
+            name = rest.to_string();
+        }
+    }
+
+    for suffix in suffix_words.iter().rev() {
+        if let Some(rest) = name.strip_suffix(&format!("_{suffix}")) {
+            name = rest.to_string();
+        }
+    }
+
+    upper_snake_to_upper_camel(&name)
+}
+
+fn is_vendor_suffix(word: &str) -> bool {
+    matches!(
+        word,
+        "AMD"
+            | "AMDX"
+            | "ANDROID"
+            | "ARM"
+            | "EXT"
+            | "FUCHSIA"
+            | "GGP"
+            | "GOOGLE"
+            | "HUAWEI"
+            | "IMG"
+            | "INTEL"
+            | "KHR"
+            | "LUNARG"
+            | "MESA"
+            | "MSFT"
+            | "MVK"
+            | "NN"
+            | "NV"
+            | "NVX"
+            | "OHOS"
+            | "QCOM"
+            | "QNX"
+            | "SEC"
+            | "VALVE"
+    )
+}
+
+fn upper_snake_to_upper_camel(name: &str) -> String {
+    let mut out = String::new();
+    for word in name.split('_').filter(|word| !word.is_empty()) {
+        out.push_str(&upper_snake_word_to_upper_camel(word));
+    }
+    if out.is_empty() {
+        out.push_str("Empty");
+    }
+    if out.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+        out.insert(0, '_');
+    }
+    out
+}
+
+fn upper_snake_word_to_upper_camel(word: &str) -> String {
+    if word.bytes().any(|b| b.is_ascii_digit()) {
+        return word.to_ascii_uppercase();
+    }
+
+    let mut chars = word.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut out = String::new();
+    out.push(first.to_ascii_uppercase());
+    for ch in chars {
+        out.push(ch.to_ascii_lowercase());
+    }
+    out
+}
+
+fn trim_bit_suffix(name: &str) -> String {
+    let mut name = if let Some(rest) = name.strip_suffix("_BIT") {
+        rest.to_string()
+    } else if let Some((left, right)) = name.split_once("_BIT_") {
+        format!("{left}_{right}")
+    } else {
+        name.to_string()
+    };
+    if name.is_empty() {
+        name.push_str("EMPTY");
+    }
+    if name.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+        name.insert(0, '_');
+    }
+    name
+}
+
+fn bitflag_group_prefix(group_name: &str) -> String {
+    let name = group_name.strip_prefix("Vk").unwrap_or(group_name);
+    let Some(idx) = name.find("FlagBits") else {
+        return camel_to_upper_snake(name);
+    };
+    let before = &name[..idx];
+    let after = &name[idx + "FlagBits".len()..];
+    let digits: String = after.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+    let mut prefix = camel_to_upper_snake(before);
+    if !digits.is_empty() {
+        prefix.push('_');
+        prefix.push_str(&digits);
+    }
+    prefix
+}
+
+fn camel_to_upper_snake(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::new();
+    for (idx, ch) in chars.iter().copied().enumerate() {
+        if idx > 0 && ch.is_ascii_uppercase() {
+            let prev = chars[idx - 1];
+            let next = chars.get(idx + 1).copied();
+            if prev.is_ascii_lowercase()
+                || prev.is_ascii_digit()
+                || (prev.is_ascii_uppercase() && next.is_some_and(|n| n.is_ascii_lowercase()))
+            {
+                out.push('_');
+            }
+        }
+        out.push(ch.to_ascii_uppercase());
+    }
+    out
+}
+
+fn generated_header() -> String {
+    let mut out = String::new();
+    out.push_str("// This file is @generated by the volcanic codegen crate.\n");
+    out.push_str("// Run `cargo run -p codegen` from the repository root to update it.\n");
+    out
+}
+
+fn emit_feature_requirement_errors(out: &mut String, vk: &Registry, modules: &[EmitModule]) {
+    let extensions: IndexMap<_, _> = vk
+        .extensions
+        .iter()
+        .map(|extension| (extension.name.as_str(), extension))
+        .collect();
+    let known_features: IndexSet<_> = modules
+        .iter()
+        .map(|module| module.feature_name.clone())
+        .collect();
+
+    let start = out.len();
+    section(out, "Feature requirements");
+    for module in modules {
+        let Some(extension) = extensions.get(module.source_name.as_str()).copied() else {
+            continue;
+        };
+        let requirement = extension_requirement_expr(extension, &known_features);
+        if requirement == RequirementExpr::True {
+            continue;
+        }
+
+        let cfg = requirement.cfg_expr();
+        let description = requirement.description();
+        out.push_str(&format!(
+            "#[cfg(all(feature = \"{}\", not({cfg})))]\n",
+            module.feature_name
+        ));
+        out.push_str(&format!(
+            "compile_error!(\"feature `{}` requires {description}\");\n",
+            module.feature_name
+        ));
+    }
+
+    if out.len() == start + "// Feature requirements\n".len() {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn extension_requirement_expr(
+    extension: &Extension,
+    known_features: &IndexSet<String>,
+) -> RequirementExpr {
+    let mut requirement = RequirementExpr::Feature("core_1_0".to_string());
+    if let Some(depends) = extension.depends.as_deref() {
+        requirement = RequirementExpr::all(vec![
+            requirement,
+            RequirementParser::new(depends, known_features).parse(),
+        ]);
+    }
+    requirement
+}
+
+impl RequirementExpr {
+    fn all(exprs: Vec<Self>) -> Self {
+        let mut out = Vec::new();
+        for expr in exprs {
+            match expr {
+                Self::True => {}
+                Self::False => return Self::False,
+                Self::All(children) => {
+                    for child in children {
+                        push_unique_requirement(&mut out, child);
+                    }
+                }
+                other => push_unique_requirement(&mut out, other),
+            }
+        }
+        match out.len() {
+            0 => Self::True,
+            1 => out.pop().unwrap(),
+            _ => Self::All(out),
+        }
+    }
+
+    fn any(exprs: Vec<Self>) -> Self {
+        let mut out = Vec::new();
+        for expr in exprs {
+            match expr {
+                Self::True => return Self::True,
+                Self::False => {}
+                Self::Any(children) => {
+                    for child in children {
+                        push_unique_requirement(&mut out, child);
+                    }
+                }
+                other => push_unique_requirement(&mut out, other),
+            }
+        }
+        match out.len() {
+            0 => Self::False,
+            1 => out.pop().unwrap(),
+            _ => Self::Any(out),
+        }
+    }
+
+    fn not(expr: Self) -> Self {
+        match expr {
+            Self::True => Self::False,
+            Self::False => Self::True,
+            Self::Not(inner) => *inner,
+            other => Self::Not(Box::new(other)),
+        }
+    }
+
+    fn cfg_expr(&self) -> String {
+        match self {
+            Self::Feature(feature) => format!("feature = \"{feature}\""),
+            Self::All(exprs) => format!(
+                "all({})",
+                exprs
+                    .iter()
+                    .map(Self::cfg_expr)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Self::Any(exprs) => format!(
+                "any({})",
+                exprs
+                    .iter()
+                    .map(Self::cfg_expr)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Self::Not(expr) => format!("not({})", expr.cfg_expr()),
+            Self::True => "all()".to_string(),
+            Self::False => "any()".to_string(),
+        }
+    }
+
+    fn description(&self) -> String {
+        match self {
+            Self::Feature(feature) => format!("feature `{feature}`"),
+            Self::All(exprs) => exprs
+                .iter()
+                .map(requirement_description_part)
+                .collect::<Vec<_>>()
+                .join(" and "),
+            Self::Any(exprs) => exprs
+                .iter()
+                .map(requirement_description_part)
+                .collect::<Vec<_>>()
+                .join(" or "),
+            Self::Not(expr) => format!("not {}", requirement_description_part(expr)),
+            Self::True => "no additional features".to_string(),
+            Self::False => "an unavailable feature requirement".to_string(),
+        }
+    }
+}
+
+fn push_unique_requirement(exprs: &mut Vec<RequirementExpr>, expr: RequirementExpr) {
+    if !exprs.contains(&expr) {
+        exprs.push(expr);
+    }
+}
+
+fn requirement_description_part(expr: &RequirementExpr) -> String {
+    let description = expr.description();
+    if matches!(
+        expr,
+        RequirementExpr::Feature(_)
+            | RequirementExpr::Not(_)
+            | RequirementExpr::True
+            | RequirementExpr::False
+    ) {
+        description
+    } else {
+        format!("({description})")
+    }
+}
+
+struct RequirementParser<'a> {
+    input: &'a [u8],
+    pos: usize,
+    known_features: &'a IndexSet<String>,
+}
+
+impl<'a> RequirementParser<'a> {
+    fn new(input: &'a str, known_features: &'a IndexSet<String>) -> Self {
+        Self {
+            input: input.as_bytes(),
+            pos: 0,
+            known_features,
+        }
+    }
+
+    fn parse(mut self) -> RequirementExpr {
+        let value = self.expr();
+        self.skip_ws();
+        value
+    }
+
+    fn expr(&mut self) -> RequirementExpr {
+        let mut value = self.term();
+        loop {
+            self.skip_ws();
+            match self.peek() {
+                Some(b'+') => {
+                    self.pos += 1;
+                    value = RequirementExpr::all(vec![value, self.term()]);
+                }
+                Some(b',') => {
+                    self.pos += 1;
+                    value = RequirementExpr::any(vec![value, self.term()]);
+                }
+                _ => return value,
+            }
+        }
+    }
+
+    fn term(&mut self) -> RequirementExpr {
+        self.skip_ws();
+        match self.peek() {
+            Some(b'(') => {
+                self.pos += 1;
+                let value = self.expr();
+                self.skip_ws();
+                if self.peek() == Some(b')') {
+                    self.pos += 1;
+                }
+                value
+            }
+            Some(b'!') => {
+                self.pos += 1;
+                RequirementExpr::not(self.term())
+            }
+            _ => {
+                let token = self.token().to_string();
+                symbol_requirement(&token, self.known_features)
+            }
+        }
+    }
+
+    fn token(&mut self) -> &str {
+        self.skip_ws();
+        let start = self.pos;
+        while let Some(ch) = self.peek() {
+            if ch.is_ascii_alphanumeric() || matches!(ch, b'_' | b':') {
+                self.pos += 1;
+            } else {
+                break;
+            }
+        }
+        std::str::from_utf8(&self.input[start..self.pos]).unwrap()
+    }
+
+    fn skip_ws(&mut self) {
+        while self.peek().is_some_and(|ch| ch.is_ascii_whitespace()) {
+            self.pos += 1;
+        }
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.input.get(self.pos).copied()
+    }
+}
+
+fn symbol_requirement(symbol: &str, known_features: &IndexSet<String>) -> RequirementExpr {
+    if symbol.is_empty() || symbol.contains("::") {
+        return RequirementExpr::True;
+    }
+    if let Some(feature) = core_feature_for_symbol(symbol) {
+        return RequirementExpr::Feature(feature.to_string());
+    }
+
+    let feature = select::module_name(symbol);
+    if known_features.contains(&feature) {
+        RequirementExpr::Feature(feature)
+    } else {
+        RequirementExpr::False
+    }
+}
+
+fn core_feature_for_symbol(symbol: &str) -> Option<&'static str> {
+    match symbol {
+        "VK_BASE_VERSION_1_0"
+        | "VK_COMPUTE_VERSION_1_0"
+        | "VK_GRAPHICS_VERSION_1_0"
+        | "VK_VERSION_1_0" => Some("core_1_0"),
+        "VK_BASE_VERSION_1_1"
+        | "VK_COMPUTE_VERSION_1_1"
+        | "VK_GRAPHICS_VERSION_1_1"
+        | "VK_VERSION_1_1" => Some("core_1_1"),
+        "VK_BASE_VERSION_1_2"
+        | "VK_COMPUTE_VERSION_1_2"
+        | "VK_GRAPHICS_VERSION_1_2"
+        | "VK_VERSION_1_2" => Some("core_1_2"),
+        "VK_BASE_VERSION_1_3"
+        | "VK_COMPUTE_VERSION_1_3"
+        | "VK_GRAPHICS_VERSION_1_3"
+        | "VK_VERSION_1_3" => Some("core_1_3"),
+        "VK_BASE_VERSION_1_4"
+        | "VK_COMPUTE_VERSION_1_4"
+        | "VK_GRAPHICS_VERSION_1_4"
+        | "VK_VERSION_1_4" => Some("core_1_4"),
+        _ => None,
+    }
+}
+
+fn enum_index(
+    vk: &Registry,
+    video: &Registry,
+    selection: &select::Selection,
+) -> IndexMap<String, IndexedEnum> {
+    let mut index = IndexMap::new();
+    for group in video.enum_groups.iter().chain(vk.enum_groups.iter()) {
+        for entry in &group.entries {
+            index
+                .entry(entry.name.clone())
+                .or_insert_with(|| IndexedEnum {
+                    entry: entry.clone(),
+                    group_name: group
+                        .name
+                        .as_deref()
+                        .filter(|name| *name != "API Constants")
+                        .map(ToOwned::to_owned),
+                    extension_number: None,
+                });
+        }
+    }
+    for module in &selection.modules {
+        for required in &module.enums {
+            if required.entry.value.is_some()
+                || required.entry.bitpos.is_some()
+                || required.entry.offset.is_some()
+                || required.entry.alias.is_some()
+            {
+                index
+                    .entry(required.entry.name.clone())
+                    .or_insert_with(|| IndexedEnum {
+                        group_name: required.entry.extends.clone(),
+                        entry: required.entry.clone(),
+                        extension_number: required.extension_number,
+                    });
+            }
+        }
+    }
+    index
+}
+
+fn resolve_required_enums(
+    required: &[select::RequiredEnum],
+    enum_index: &IndexMap<String, IndexedEnum>,
+) -> Vec<ResolvedEnum> {
+    required
+        .iter()
+        .map(|required| {
+            if required.entry.value.is_some()
+                || required.entry.bitpos.is_some()
+                || required.entry.offset.is_some()
+                || required.entry.alias.is_some()
+            {
+                ResolvedEnum {
+                    group_name: required.entry.extends.clone(),
+                    entry: required.entry.clone(),
+                    extension_number: required.extension_number,
+                }
+            } else {
+                let indexed = enum_index
+                    .get(&required.entry.name)
+                    .unwrap_or_else(|| panic!("unknown required enum {}", required.entry.name));
+                ResolvedEnum {
+                    entry: indexed.entry.clone(),
+                    group_name: indexed.group_name.clone(),
+                    extension_number: indexed.extension_number.or(required.extension_number),
+                }
+            }
+        })
+        .collect()
+}
+
+fn emit_modules(
+    vk: &Registry,
+    video: &Registry,
+    selection: &select::Selection,
+    enum_index: &IndexMap<String, IndexedEnum>,
+) -> Vec<EmitModule> {
+    selection
+        .modules
+        .iter()
+        .map(|module| {
+            let mut enums = resolve_required_enums(&module.enums, enum_index);
+            add_owned_enum_groups(vk, video, &module.types, &mut enums);
+            EmitModule {
+                source_name: module.source_name.clone(),
+                feature_name: module.rust_name.clone(),
+                guards: module.guards.clone(),
+                types: module.types.clone(),
+                commands: module.commands.clone(),
+                enums,
+            }
+        })
+        .collect()
+}
+
+fn add_owned_enum_groups(
+    vk: &Registry,
+    video: &Registry,
+    types: &IndexSet<String>,
+    enums: &mut Vec<ResolvedEnum>,
+) {
+    let mut seen: IndexSet<_> = enums.iter().map(|entry| entry.entry.name.clone()).collect();
+    for group in video.enum_groups.iter().chain(vk.enum_groups.iter()) {
+        let Some(group_name) = &group.name else {
+            continue;
+        };
+        if !types.contains(group_name) {
+            continue;
+        }
+        for entry in &group.entries {
+            if seen.insert(entry.name.clone()) {
+                enums.push(ResolvedEnum {
+                    entry: entry.clone(),
+                    group_name: Some(group_name.clone()),
+                    extension_number: None,
+                });
+            }
+        }
+    }
+}
+
+fn emit_native_types(out: &mut String, ctx: &mut Context) {
+    section(out, "Native platform types");
+    for (name, ty) in native_types() {
+        if ctx.type_features_opt(name).is_none() {
+            continue;
+        }
+        emit_type(out, ctx, name, &format!("pub type {name} = {ty};\n"));
+    }
+    out.push('\n');
+}
+
+fn emit_define_items(
+    out: &mut String,
+    ctx: &mut Context,
+    registry: &Registry,
+    names: &IndexSet<String>,
+) {
+    let start = out.len();
+    section(out, "Define helpers and constants");
+    for ty in &registry.types {
+        if ty.category != "define" || !names.contains(&ty.name) {
+            continue;
+        }
+        match ty.name.as_str() {
+            "VK_MAKE_VERSION" => emit_define_fn(
+                out,
+                ctx,
+                "VK_MAKE_VERSION",
+                "pub const fn VK_MAKE_VERSION(major: u32, minor: u32, patch: u32) -> u32 {\n    (major << 22) | (minor << 12) | patch\n}\n",
+            ),
+            "VK_VERSION_MAJOR" => emit_define_fn(
+                out,
+                ctx,
+                "VK_VERSION_MAJOR",
+                "pub const fn VK_VERSION_MAJOR(version: u32) -> u32 { version >> 22 }\n",
+            ),
+            "VK_VERSION_MINOR" => emit_define_fn(
+                out,
+                ctx,
+                "VK_VERSION_MINOR",
+                "pub const fn VK_VERSION_MINOR(version: u32) -> u32 { (version >> 12) & 0x3ff }\n",
+            ),
+            "VK_VERSION_PATCH" => emit_define_fn(
+                out,
+                ctx,
+                "VK_VERSION_PATCH",
+                "pub const fn VK_VERSION_PATCH(version: u32) -> u32 { version & 0xfff }\n",
+            ),
+            "VK_MAKE_API_VERSION" => emit_define_fn(
+                out,
+                ctx,
+                "VK_MAKE_API_VERSION",
+                "pub const fn VK_MAKE_API_VERSION(variant: u32, major: u32, minor: u32, patch: u32) -> u32 {\n    (variant << 29) | (major << 22) | (minor << 12) | patch\n}\n",
+            ),
+            "VK_API_VERSION_VARIANT" => emit_define_fn(
+                out,
+                ctx,
+                "VK_API_VERSION_VARIANT",
+                "pub const fn VK_API_VERSION_VARIANT(version: u32) -> u32 { version >> 29 }\n",
+            ),
+            "VK_API_VERSION_MAJOR" => emit_define_fn(
+                out,
+                ctx,
+                "VK_API_VERSION_MAJOR",
+                "pub const fn VK_API_VERSION_MAJOR(version: u32) -> u32 { (version >> 22) & 0x7f }\n",
+            ),
+            "VK_API_VERSION_MINOR" => emit_define_fn(
+                out,
+                ctx,
+                "VK_API_VERSION_MINOR",
+                "pub const fn VK_API_VERSION_MINOR(version: u32) -> u32 { (version >> 12) & 0x3ff }\n",
+            ),
+            "VK_API_VERSION_PATCH" => emit_define_fn(
+                out,
+                ctx,
+                "VK_API_VERSION_PATCH",
+                "pub const fn VK_API_VERSION_PATCH(version: u32) -> u32 { version & 0xfff }\n",
+            ),
+            "VK_MAKE_VIDEO_STD_VERSION" => emit_define_fn(
+                out,
+                ctx,
+                "VK_MAKE_VIDEO_STD_VERSION",
+                "pub const fn VK_MAKE_VIDEO_STD_VERSION(major: u32, minor: u32, patch: u32) -> u32 {\n    (major << 22) | (minor << 12) | patch\n}\n",
+            ),
+            "VK_API_VERSION_1_0" => emit_const(
+                out,
+                ctx,
+                "VK_API_VERSION_1_0",
+                "u32",
+                "VK_MAKE_API_VERSION(0, 1, 0, 0)",
+            ),
+            "VK_API_VERSION_1_1" => emit_const(
+                out,
+                ctx,
+                "VK_API_VERSION_1_1",
+                "u32",
+                "VK_MAKE_API_VERSION(0, 1, 1, 0)",
+            ),
+            "VK_API_VERSION_1_2" => emit_const(
+                out,
+                ctx,
+                "VK_API_VERSION_1_2",
+                "u32",
+                "VK_MAKE_API_VERSION(0, 1, 2, 0)",
+            ),
+            "VK_API_VERSION_1_3" => emit_const(
+                out,
+                ctx,
+                "VK_API_VERSION_1_3",
+                "u32",
+                "VK_MAKE_API_VERSION(0, 1, 3, 0)",
+            ),
+            "VK_API_VERSION_1_4" => emit_const(
+                out,
+                ctx,
+                "VK_API_VERSION_1_4",
+                "u32",
+                "VK_MAKE_API_VERSION(0, 1, 4, 0)",
+            ),
+            "VK_HEADER_VERSION" => {
+                let header = find_define_number(registry, "VK_HEADER_VERSION");
+                emit_const(out, ctx, "VK_HEADER_VERSION", "u32", &header);
+            }
+            "VK_HEADER_VERSION_COMPLETE" => emit_const(
+                out,
+                ctx,
+                "VK_HEADER_VERSION_COMPLETE",
+                "u32",
+                "VK_MAKE_API_VERSION(0, 1, 4, VK_HEADER_VERSION)",
+            ),
+            "VK_NULL_HANDLE" => emit_const(out, ctx, "VK_NULL_HANDLE", "u64", "0"),
+            name if name.starts_with("VK_STD_VULKAN_VIDEO_CODEC_")
+                && name.ends_with("_API_VERSION_1_0_0") =>
+            {
+                emit_const(out, ctx, name, "u32", "VK_MAKE_VIDEO_STD_VERSION(1, 0, 0)");
+            }
+            _ => {}
+        }
+    }
+    if out.len() == start + "// Define helpers and constants\n".len() {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn emit_feature_extension_guards(out: &mut String, ctx: &mut Context, guards: &IndexSet<String>) {
+    section(out, "Feature and extension guards");
+    let start = out.len();
+    for name in guards {
+        emit_const(out, ctx, name, "u32", "1");
+    }
+    if out.len() == start {
+        let section_len = "// Feature and extension guards\n".len();
+        out.truncate(out.len() - section_len);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn emit_type_aliases(
+    out: &mut String,
+    ctx: &mut Context,
+    registry: &Registry,
+    is_vk: bool,
+    names: &IndexSet<String>,
+) {
+    let start = out.len();
+    section(out, if is_vk { "Vulkan types" } else { "Video types" });
+    for ty in &registry.types {
+        if !names.contains(&ty.name)
+            || !select::api_matches(ty.api.as_deref())
+            || is_native(&ty.name)
+        {
+            continue;
+        }
+        if is_vk && ctx.video_type_names.contains(&ty.name) {
+            continue;
+        }
+
+        match ty.category.as_str() {
+            "include" | "define" => {}
+            "none" => {
+                if !is_primitive(&ty.name)
+                    && !ty
+                        .requires
+                        .as_deref()
+                        .is_some_and(|r| r.starts_with("vk_video/"))
+                {
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = c_void;\n", ty.name),
+                    );
+                }
+            }
+            "basetype" => emit_basetype(out, ctx, ty),
+            "bitmask" => {
+                if let Some(alias) = &ty.alias {
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = {alias};\n", ty.name),
+                    );
+                } else if is_vk {
+                    emit_bitflags_type(out, ctx, registry, ty);
+                } else {
+                    let base = ty.underlying_type.as_deref().unwrap_or("VkFlags");
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = {};\n", ty.name, rust_base(base)),
+                    );
+                }
+            }
+            "handle" => emit_handle(out, ctx, ty),
+            "enum" => {
+                if is_vk && let Some(flags_type) = ctx.bit_enums_to_flags.get(&ty.name).cloned() {
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = {flags_type};\n", ty.name),
+                    );
+                } else if let Some(alias) = &ty.alias {
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = {alias};\n", ty.name),
+                    );
+                } else if ctx.rust_enums.contains_key(&ty.name) {
+                    emit_rust_enum(out, ctx, &ty.name);
+                } else {
+                    let rust_ty = ctx.enum_widths.get(&ty.name).copied().unwrap_or("i32");
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = {rust_ty};\n", ty.name),
+                    );
+                }
+            }
+            "struct" | "union" => {
+                if let Some(alias) = &ty.alias {
+                    emit_type(
+                        out,
+                        ctx,
+                        &ty.name,
+                        &format!("pub type {} = {alias};\n", ty.name),
+                    );
+                }
+            }
+            "funcpointer" => {}
+            other => panic!("unsupported type category {other} for {}", ty.name),
+        }
+    }
+    if out.len()
+        == start
+            + if is_vk {
+                "// Vulkan types\n".len()
+            } else {
+                "// Video types\n".len()
+            }
+    {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn emit_rust_enum(out: &mut String, ctx: &mut Context, name: &str) {
+    if !ctx.emitted_types.insert(name.to_string()) {
+        return;
+    }
+    let info = ctx
+        .rust_enums
+        .get(name)
+        .unwrap_or_else(|| panic!("unknown Rust enum {name}"));
+    emit_cfg(out, ctx.type_features(name), "");
+    out.push_str("#[repr(i32)]\n");
+    out.push_str("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n");
+    out.push_str(&format!("pub enum {name} {{\n"));
+    for variant in &info.variants {
+        emit_cfg(out, &variant.features, "    ");
+        out.push_str(&format!("    {} = {},\n", variant.name, variant.value));
+    }
+    out.push_str("}\n");
+}
+
+fn emit_basetype(out: &mut String, ctx: &mut Context, ty: &TypeDef) {
+    if let Some(alias) = &ty.alias {
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = {alias};\n", ty.name),
+        );
+        return;
+    }
+    if let Some(decl) = &ty.underlying_decl {
+        let rust_ty = rust_decl_type(ctx, decl, false);
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = {rust_ty};\n", ty.name),
+        );
+    } else if let Some(base) = &ty.underlying_type {
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = {};\n", ty.name, rust_base(base)),
+        );
+    } else {
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = c_void;\n", ty.name),
+        );
+    }
+}
+
+fn emit_bitflags_type(out: &mut String, ctx: &mut Context, registry: &Registry, ty: &TypeDef) {
+    let Some(info) = ctx.bitmasks.get(&ty.name).cloned() else {
+        let base = ty.underlying_type.as_deref().unwrap_or("VkFlags");
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = {};\n", ty.name, rust_base(base)),
+        );
+        return;
+    };
+
+    if !ctx.emitted_types.insert(ty.name.clone()) {
+        return;
+    }
+
+    emit_cfg(out, ctx.type_features(&ty.name), "");
+    out.push_str("bitflags::bitflags! {\n");
+    out.push_str("    #[repr(transparent)]\n");
+    out.push_str("    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n");
+    out.push_str(&format!(
+        "    pub struct {}: {} {{\n",
+        ty.name, info.bits_ty
+    ));
+
+    if let Some(bits_name) = &info.bits_name
+        && let Some(group) = registry
+            .enum_groups
+            .iter()
+            .find(|group| group.name.as_deref() == Some(bits_name.as_str()))
+    {
+        for entry in &group.entries {
+            if !select::api_matches(entry.api.as_deref()) {
+                continue;
+            }
+            let assoc_name = ctx
+                .flag_constants
+                .get(&entry.name)
+                .map(|constant| constant.assoc_name.as_str())
+                .unwrap_or_else(|| panic!("unknown flag constant {}", entry.name));
+            let value = bitflag_bits_value(ctx, entry, Some(bits_name), None, Some(&ty.name));
+            emit_cfg(out, ctx.enum_features(&entry.name), "        ");
+            out.push_str(&format!("        const {assoc_name} = {value};\n"));
+        }
+    }
+
+    out.push_str("        const _ = !0;\n");
+    out.push_str("    }\n");
+    out.push_str("}\n");
+}
+
+fn emit_handle(out: &mut String, ctx: &mut Context, ty: &TypeDef) {
+    if ty
+        .handle_macro
+        .as_deref()
+        .is_some_and(|name| name == "VK_DEFINE_NON_DISPATCHABLE_HANDLE")
+    {
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = u64;\n", ty.name),
+        );
+    } else {
+        let tag = format!("{}_T", ty.name);
+        emit_type(
+            out,
+            ctx,
+            &tag,
+            &format!("#[repr(C)]\npub struct {tag} {{ _private: [u8; 0] }}\n"),
+        );
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!("pub type {} = *mut {tag};\n", ty.name),
+        );
+    }
+}
+
+fn emit_enum_constants(out: &mut String, ctx: &mut Context, enums: &[ResolvedEnum]) {
+    let start = out.len();
+    section(out, "Constants");
+    for required in enums {
+        if ctx.flag_constants.contains_key(&required.entry.name) {
+            emit_bitflag_extension_entry(
+                out,
+                ctx,
+                &required.entry,
+                required.group_name.as_deref(),
+                required.extension_number,
+            );
+        } else {
+            emit_enum_entry(
+                out,
+                ctx,
+                &required.entry,
+                required.group_name.as_deref(),
+                required.extension_number,
+            );
+        }
+    }
+    if out.len() == start + "// Constants\n".len() {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn emit_enum_entry(
+    out: &mut String,
+    ctx: &mut Context,
+    entry: &EnumEntry,
+    group_name: Option<&str>,
+    extension_number: Option<u32>,
+) {
+    if ctx.emitted_consts.contains(&entry.name) || !select::api_matches(entry.api.as_deref()) {
+        return;
+    }
+    if group_name.is_some_and(|name| ctx.rust_enums.contains_key(name)) {
+        return;
+    }
+    let const_ty = const_type(ctx, entry, group_name);
+    let value = const_value(ctx, entry, group_name, extension_number);
+    emit_const(out, ctx, &entry.name, &const_ty, &value);
+}
+
+fn emit_bitflag_extension_entry(
+    out: &mut String,
+    ctx: &mut Context,
+    entry: &EnumEntry,
+    group_name: Option<&str>,
+    extension_number: Option<u32>,
+) {
+    if ctx.bitflag_macro_entries.contains(&entry.name) || !select::api_matches(entry.api.as_deref())
+    {
+        return;
+    }
+    let constant = ctx
+        .flag_constants
+        .get(&entry.name)
+        .cloned()
+        .unwrap_or_else(|| panic!("unknown flag constant {}", entry.name));
+    let key = format!("{}::{}", constant.flags_type, constant.assoc_name);
+    if !ctx.emitted_flag_consts.insert(key) {
+        return;
+    }
+    let value = bitflag_bits_value(
+        ctx,
+        entry,
+        group_name,
+        extension_number,
+        Some(&constant.flags_type),
+    );
+    emit_cfg(out, ctx.enum_features(&entry.name), "");
+    out.push_str(&format!("impl {} {{\n", constant.flags_type));
+    out.push_str(&format!(
+        "    pub const {}: Self = Self::from_bits_retain({value});\n",
+        constant.assoc_name
+    ));
+    out.push_str("}\n");
+}
+
+fn emit_records(
+    out: &mut String,
+    ctx: &mut Context,
+    registry: &Registry,
+    is_vk: bool,
+    names: &IndexSet<String>,
+) {
+    let start = out.len();
+    section(
+        out,
+        if is_vk {
+            "Vulkan records"
+        } else {
+            "Video records"
+        },
+    );
+    for ty in &registry.types {
+        if !names.contains(&ty.name)
+            || !select::api_matches(ty.api.as_deref())
+            || ty.alias.is_some()
+        {
+            continue;
+        }
+        if !matches!(ty.category.as_str(), "struct" | "union") {
+            continue;
+        }
+        if is_vk && ctx.video_type_names.contains(&ty.name) {
+            continue;
+        }
+        if ctx.emitted_types.contains(&ty.name) {
+            continue;
+        }
+
+        if ty.category == "struct" {
+            emit_cfg(out, ctx.type_features(&ty.name), "");
+            out.push_str("#[repr(C)]\n#[derive(Copy, Clone)]\n");
+            out.push_str(&format!("pub struct {} {{\n", ty.name));
+            emit_fields(out, ctx, ty);
+            out.push_str("}\n");
+        } else {
+            emit_cfg(out, ctx.type_features(&ty.name), "");
+            out.push_str("#[repr(C)]\n#[derive(Copy, Clone)]\n");
+            out.push_str(&format!("pub union {} {{\n", ty.name));
+            emit_fields(out, ctx, ty);
+            out.push_str("}\n");
+        }
+        ctx.emitted_types.insert(ty.name.clone());
+    }
+    if out.len()
+        == start
+            + if is_vk {
+                "// Vulkan records\n".len()
+            } else {
+                "// Video records\n".len()
+            }
+    {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn emit_fields(out: &mut String, ctx: &Context, ty: &TypeDef) {
+    let mut bitfield_index = 0usize;
+    let mut bitfield_width = 0u32;
+
+    for member in &ty.members {
+        if !select::api_matches(member.api.as_deref()) {
+            continue;
+        }
+        if let Some(width) = member.bit_width {
+            if bitfield_width + width > 32 {
+                bitfield_index += 1;
+                out.push_str(&format!("    pub _bitfield_{bitfield_index}: u32,\n"));
+                bitfield_width = 0;
+            }
+            bitfield_width += width;
+            continue;
+        }
+
+        if bitfield_width > 0 {
+            bitfield_index += 1;
+            out.push_str(&format!("    pub _bitfield_{bitfield_index}: u32,\n"));
+            bitfield_width = 0;
+        }
+
+        out.push_str(&format!(
+            "    pub {}: {},\n",
+            rust_ident(&member.name),
+            rust_decl_type(ctx, member, false)
+        ));
+    }
+
+    if bitfield_width > 0 {
+        bitfield_index += 1;
+        out.push_str(&format!("    pub _bitfield_{bitfield_index}: u32,\n"));
+    }
+}
+
+fn emit_func_pointers(
+    out: &mut String,
+    ctx: &mut Context,
+    registry: &Registry,
+    names: &IndexSet<String>,
+) {
+    let start = out.len();
+    section(out, "Callback function pointers");
+    for ty in &registry.types {
+        if !names.contains(&ty.name)
+            || ty.category != "funcpointer"
+            || !select::api_matches(ty.api.as_deref())
+        {
+            continue;
+        }
+        let func = ty.func.as_ref().unwrap();
+        let ret = rust_decl_type(ctx, &func.proto, true);
+        let params = params(ctx, &func.params);
+        emit_type(
+            out,
+            ctx,
+            &ty.name,
+            &format!(
+                "pub type {} = unsafe extern \"system\" fn({params}) -> {ret};\n",
+                ty.name
+            ),
+        );
+    }
+    if out.len() == start + "// Callback function pointers\n".len() {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn emit_command_pointers(
+    out: &mut String,
+    ctx: &mut Context,
+    vk: &Registry,
+    selected_commands: &IndexSet<String>,
+) {
+    let start = out.len();
+    section(out, "Vulkan command function pointers");
+    let commands: IndexMap<_, _> = vk
+        .commands
+        .iter()
+        .map(|command| (command.name.as_str(), command))
+        .collect();
+    for command in &vk.commands {
+        if !selected_commands.contains(&command.name)
+            || !select::api_matches(command.api.as_deref())
+        {
+            continue;
+        }
+        let signature = resolve_command_signature(command, &commands);
+        let ret = rust_decl_type(ctx, signature.proto.as_ref().unwrap(), true);
+        let params = params(ctx, &signature.params);
+        let pfn = format!("PFN_{}", command.name);
+        emit_type(
+            out,
+            ctx,
+            &pfn,
+            &format!("pub type {pfn} = unsafe extern \"system\" fn({params}) -> {ret};\n"),
+        );
+    }
+    if out.len() == start + "// Vulkan command function pointers\n".len() {
+        out.truncate(start);
+    } else {
+        out.push('\n');
+    }
+}
+
+fn resolve_command_signature<'a>(
+    command: &'a Command,
+    commands: &'a IndexMap<&str, &'a Command>,
+) -> &'a Command {
+    if let Some(alias) = &command.alias {
+        commands
+            .get(alias.as_str())
+            .copied()
+            .unwrap_or_else(|| panic!("unknown command alias target {alias}"))
+    } else {
+        command
+    }
+}
+
+fn params(ctx: &Context, decls: &[Decl]) -> String {
+    decls
+        .iter()
+        .filter(|decl| select::api_matches(decl.api.as_deref()))
+        .map(|decl| {
+            format!(
+                "{}: {}",
+                rust_ident(&decl.name),
+                rust_decl_type(ctx, decl, false)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn rust_decl_type(ctx: &Context, decl: &Decl, is_return: bool) -> String {
+    let mut ty = if is_return && decl.base == "void" && decl.pointer_const.is_empty() {
+        "()".to_string()
+    } else {
+        rust_base(&decl.base)
+    };
+
+    for pointee_const in &decl.pointer_const {
+        ty = format!("*{} {ty}", if *pointee_const { "const" } else { "mut" });
+    }
+
+    for dim in decl.arrays.iter().rev() {
+        ty = format!("[{ty}; {}]", array_dim(dim));
+    }
+
+    if !ctx.emitted_types.contains(&decl.base)
+        && !is_primitive(&decl.base)
+        && !is_native(&decl.base)
+    {
+        // References to aliases and records can be emitted later. Unknown platform names must be
+        // explicit in the native map so accidental by-value ABI guesses do not slip through.
+    }
+
+    ty
+}
+
+fn rust_base(base: &str) -> String {
+    match base {
+        "void" => "c_void".to_string(),
+        "char" => "c_char".to_string(),
+        "float" => "f32".to_string(),
+        "double" => "f64".to_string(),
+        "int" => "c_int".to_string(),
+        "int8_t" => "i8".to_string(),
+        "uint8_t" => "u8".to_string(),
+        "int16_t" => "i16".to_string(),
+        "uint16_t" => "u16".to_string(),
+        "int32_t" => "i32".to_string(),
+        "uint32_t" => "u32".to_string(),
+        "int64_t" => "i64".to_string(),
+        "uint64_t" => "u64".to_string(),
+        "size_t" => "usize".to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn array_dim(dim: &str) -> String {
+    if dim.bytes().all(|b| b.is_ascii_digit()) {
+        dim.to_string()
+    } else {
+        format!("{dim} as usize")
+    }
+}
+
+fn const_type(ctx: &Context, entry: &EnumEntry, group_name: Option<&str>) -> String {
+    if let Some(alias) = &entry.alias
+        && let Some(ty) = ctx.const_types.get(alias)
+    {
+        return ty.clone();
+    }
+    if entry
+        .value
+        .as_deref()
+        .is_some_and(|value| value.starts_with('"'))
+    {
+        return "&core::ffi::CStr".to_string();
+    }
+    if let Some(group_name) = group_name
+        && group_name != "API Constants"
+    {
+        return group_name.to_string();
+    }
+    if let Some(extends) = &entry.extends {
+        return extends.clone();
+    }
+    if let Some(ty) = &entry.ty {
+        return rust_base(ty);
+    }
+    if let Some(value) = &entry.value {
+        if value.contains("ULL") {
+            return "u64".to_string();
+        }
+        if value.contains('.') || value.ends_with('f') || value.ends_with('F') {
+            return "f32".to_string();
+        }
+    }
+    if let Some(group_name) = group_name {
+        ctx.enum_widths
+            .get(group_name)
+            .copied()
+            .unwrap_or("u32")
+            .to_string()
+    } else {
+        "u32".to_string()
+    }
+}
+
+fn const_value(
+    ctx: &Context,
+    entry: &EnumEntry,
+    group_name: Option<&str>,
+    extension_number: Option<u32>,
+) -> String {
+    const_value_from_widths(&ctx.enum_widths, entry, group_name, extension_number)
+}
+
+fn const_value_from_widths(
+    enum_widths: &IndexMap<String, &'static str>,
+    entry: &EnumEntry,
+    group_name: Option<&str>,
+    extension_number: Option<u32>,
+) -> String {
+    if let Some(bitpos) = entry.bitpos {
+        let width = entry
+            .extends
+            .as_deref()
+            .or(group_name)
+            .and_then(|name| enum_widths.get(name).copied())
+            .unwrap_or("u32");
+        return if width == "u64" {
+            format!("1u64 << {bitpos}")
+        } else {
+            format!("1u32 << {bitpos}")
+        };
+    }
+    if let Some(offset) = entry.offset {
+        let ext_number = entry
+            .extnumber
+            .or(extension_number)
+            .expect("extension enum offset without extension number");
+        let value = 1_000_000_000i64 + (ext_number as i64 - 1) * 1000 + offset as i64;
+        return if entry.dir.as_deref() == Some("-") {
+            format!("{}", -value)
+        } else {
+            format!("{value}")
+        };
+    }
+    if let Some(value) = &entry.value {
+        return rust_const_expr(value);
+    }
+    if let Some(alias) = &entry.alias {
+        return alias.clone();
+    }
+    panic!("enum {} has no value, bitpos, offset, or alias", entry.name);
+}
+
+fn bitflag_bits_value(
+    ctx: &Context,
+    entry: &EnumEntry,
+    group_name: Option<&str>,
+    extension_number: Option<u32>,
+    self_flags_type: Option<&str>,
+) -> String {
+    if let Some(alias) = &entry.alias
+        && let Some(alias_constant) = ctx.flag_constants.get(alias)
+    {
+        return if self_flags_type == Some(alias_constant.flags_type.as_str()) {
+            format!("Self::{}.bits()", alias_constant.assoc_name)
+        } else {
+            format!(
+                "{}::{}.bits()",
+                alias_constant.flags_type, alias_constant.assoc_name
+            )
+        };
+    }
+
+    const_value(ctx, entry, group_name, extension_number)
+}
+
+fn rust_const_expr(value: &str) -> String {
+    let value = value.trim();
+    if value.starts_with('"') && value.ends_with('"') {
+        return format!("c\"{}\"", &value[1..value.len() - 1]);
+    }
+    if let Some(expr) = match value {
+        "(~0U)" => Some("u32::MAX"),
+        "(~1U)" => Some("!1u32"),
+        "(~2U)" => Some("!2u32"),
+        "(~0ULL)" => Some("u64::MAX"),
+        _ => None,
+    } {
+        return expr.to_string();
+    }
+    if is_float_literal(value) && (value.ends_with('F') || value.ends_with('f')) {
+        return format!("{}f32", &value[..value.len() - 1]);
+    }
+    if let Some(stripped) = value.strip_suffix("ULL") {
+        return format!("{stripped}u64");
+    }
+    if let Some(stripped) = value.strip_suffix('U') {
+        return format!("{stripped}u32");
+    }
+    value.to_string()
+}
+
+fn is_float_literal(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    !lower.starts_with("0x") && (value.contains('.') || value.contains('e') || value.contains('E'))
+}
+
+fn emit_cfg(out: &mut String, features: &IndexSet<String>, indent: &str) {
+    match features.len() {
+        0 => panic!("attempted to emit item without feature owners"),
+        1 => {
+            let feature = features.iter().next().unwrap();
+            out.push_str(&format!("{indent}#[cfg(feature = \"{feature}\")]\n"));
+        }
+        _ => {
+            let conditions = features
+                .iter()
+                .map(|feature| format!("feature = \"{feature}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            out.push_str(&format!("{indent}#[cfg(any({conditions}))]\n"));
+        }
+    }
+}
+
+fn emit_const(out: &mut String, ctx: &mut Context, name: &str, ty: &str, value: &str) {
+    if ctx.emitted_consts.insert(name.to_string()) {
+        ctx.const_types.insert(name.to_string(), ty.to_string());
+        emit_cfg(out, ctx.const_features(name), "");
+        out.push_str(&format!("pub const {name}: {ty} = {value};\n"));
+    }
+}
+
+fn emit_define_fn(out: &mut String, ctx: &mut Context, name: &str, text: &str) {
+    if ctx.emitted_consts.insert(name.to_string()) {
+        emit_cfg(out, ctx.const_features(name), "");
+        out.push_str(text);
+    }
+}
+
+fn emit_type(out: &mut String, ctx: &mut Context, name: &str, text: &str) {
+    if ctx.emitted_types.insert(name.to_string()) {
+        emit_cfg(out, ctx.type_features(name), "");
+        out.push_str(text);
+    }
+}
+
+fn section(out: &mut String, name: &str) {
+    out.push_str(&format!("// {name}\n"));
+}
+
+fn find_define_number(registry: &Registry, name: &str) -> String {
+    registry
+        .types
+        .iter()
+        .find(|ty| {
+            ty.category == "define" && ty.name == name && select::api_matches(ty.api.as_deref())
+        })
+        .and_then(|ty| ty.define_text.as_deref())
+        .and_then(|text| numeric_define_value(text, name))
+        .unwrap_or_else(|| panic!("unknown numeric define {name}"))
+}
+
+fn numeric_define_value(text: &str, name: &str) -> Option<String> {
+    let mut words = text.split_whitespace();
+    while let Some(word) = words.next() {
+        if word == name {
+            let value = words.next()?.trim_end_matches(['u', 'U', 'l', 'L']);
+            return (!value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| value.to_string());
+        }
+    }
+    None
+}
+
+fn rust_ident(name: &str) -> String {
+    match name {
+        "type" => "r#type".to_string(),
+        _ => name.to_string(),
+    }
+}
+
+fn is_primitive(name: &str) -> bool {
+    matches!(
+        name,
+        "void"
+            | "char"
+            | "float"
+            | "double"
+            | "int"
+            | "int8_t"
+            | "uint8_t"
+            | "int16_t"
+            | "uint16_t"
+            | "int32_t"
+            | "uint32_t"
+            | "int64_t"
+            | "uint64_t"
+            | "size_t"
+    )
+}
+
+fn native_types() -> &'static [(&'static str, &'static str)] {
+    &[
+        ("Display", "c_void"),
+        ("VisualID", "c_ulong"),
+        ("Window", "c_ulong"),
+        ("RROutput", "c_ulong"),
+        ("wl_display", "c_void"),
+        ("wl_surface", "c_void"),
+        ("ubm_device", "c_void"),
+        ("ubm_surface", "c_void"),
+        ("HINSTANCE", "*mut c_void"),
+        ("HWND", "*mut c_void"),
+        ("HMONITOR", "*mut c_void"),
+        ("HANDLE", "*mut c_void"),
+        ("SECURITY_ATTRIBUTES", "c_void"),
+        ("DWORD", "u32"),
+        ("LPCWSTR", "*const u16"),
+        ("xcb_connection_t", "c_void"),
+        ("xcb_visualid_t", "u32"),
+        ("xcb_window_t", "u32"),
+        ("IDirectFB", "c_void"),
+        ("IDirectFBSurface", "c_void"),
+        ("zx_handle_t", "u32"),
+        ("GgpStreamDescriptor", "i32"),
+        ("GgpFrameToken", "i32"),
+        ("_screen_context", "c_void"),
+        ("_screen_window", "c_void"),
+        ("_screen_buffer", "c_void"),
+        ("NvSciSyncAttrList", "*mut c_void"),
+        ("NvSciSyncObj", "*mut c_void"),
+        ("NvSciSyncFence", "c_void"),
+        ("NvSciBufAttrList", "*mut c_void"),
+        ("NvSciBufObj", "*mut c_void"),
+        ("ANativeWindow", "c_void"),
+        ("AHardwareBuffer", "c_void"),
+        ("CAMetalLayer", "c_void"),
+        ("MTLDevice_id", "*mut c_void"),
+        ("MTLCommandQueue_id", "*mut c_void"),
+        ("MTLBuffer_id", "*mut c_void"),
+        ("MTLTexture_id", "*mut c_void"),
+        ("MTLSharedEvent_id", "*mut c_void"),
+        ("IOSurfaceRef", "*mut c_void"),
+        ("OHNativeWindow", "c_void"),
+        ("OHBufferHandle", "c_void"),
+        ("OH_NativeBuffer", "c_void"),
+    ]
+}
+
+fn is_native(name: &str) -> bool {
+    native_types().iter().any(|(native, _)| *native == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translates_c_constants() {
+        assert_eq!(rust_const_expr("(~0U)"), "u32::MAX");
+        assert_eq!(rust_const_expr("1000.0F"), "1000.0f32");
+        assert_eq!(rust_const_expr("0x7FFFFFFF"), "0x7FFFFFFF");
+        assert_eq!(rust_const_expr("0xFF"), "0xFF");
+        assert_eq!(rust_const_expr("\"VK_EXT_test\""), "c\"VK_EXT_test\"");
+    }
+
+    #[test]
+    fn parses_numeric_define_values() {
+        assert_eq!(
+            numeric_define_value("#define VK_HEADER_VERSION 349", "VK_HEADER_VERSION"),
+            Some("349".to_string())
+        );
+        assert_eq!(
+            numeric_define_value("#define EXAMPLE 123U", "EXAMPLE"),
+            Some("123".to_string())
+        );
+        assert_eq!(
+            numeric_define_value("#define EXAMPLE SOME_MACRO(1)", "EXAMPLE"),
+            None
+        );
+    }
+
+    #[test]
+    fn derives_bitflag_associated_names() {
+        assert_eq!(
+            flag_assoc_name("VkQueueFlagBits", "VK_QUEUE_GRAPHICS_BIT"),
+            "GRAPHICS"
+        );
+        assert_eq!(
+            flag_assoc_name(
+                "VkPipelineStageFlagBits2",
+                "VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR"
+            ),
+            "ALL_TRANSFER_KHR"
+        );
+        assert_eq!(
+            flag_assoc_name(
+                "VkTensorCreateFlagBitsARM",
+                "VK_TENSOR_CREATE_MUTABLE_FORMAT_BIT_ARM"
+            ),
+            "MUTABLE_FORMAT_ARM"
+        );
+    }
+
+    #[test]
+    fn derives_rust_enum_variant_names() {
+        assert_eq!(
+            enum_variant_name("VkStructureType", "VK_STRUCTURE_TYPE_APPLICATION_INFO"),
+            "ApplicationInfo"
+        );
+        assert_eq!(
+            enum_variant_name(
+                "VkStructureType",
+                "VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR"
+            ),
+            "SwapchainCreateInfoKhr"
+        );
+        assert_eq!(enum_variant_name("VkResult", "VK_SUCCESS"), "Success");
+        assert_eq!(
+            enum_variant_name("VkResult", "VK_ERROR_OUT_OF_HOST_MEMORY"),
+            "ErrorOutOfHostMemory"
+        );
+        assert_eq!(
+            enum_variant_name("VkPresentModeKHR", "VK_PRESENT_MODE_FIFO_RELAXED_KHR"),
+            "FifoRelaxed"
+        );
+        assert_eq!(
+            enum_variant_name(
+                "StdVideoH264ProfileIdc",
+                "STD_VIDEO_H264_PROFILE_IDC_BASELINE"
+            ),
+            "Baseline"
+        );
+    }
+
+    #[test]
+    fn omits_rust_enum_alias_variants() {
+        let mut infos = IndexMap::new();
+        let mut seen_entries = IndexMap::new();
+        let mut seen_variants = IndexMap::new();
+        let mut seen_values = IndexMap::new();
+        let mut enum_widths = IndexMap::new();
+        enum_widths.insert("VkResult".to_string(), "i32");
+
+        insert_rust_enum_variant(
+            &mut infos,
+            &mut seen_entries,
+            &mut seen_variants,
+            &mut seen_values,
+            &enum_widths,
+            "VkResult",
+            &enum_entry("VK_SUCCESS", Some("0"), None),
+            None,
+            "core_1_0",
+        );
+        insert_rust_enum_variant(
+            &mut infos,
+            &mut seen_entries,
+            &mut seen_variants,
+            &mut seen_values,
+            &enum_widths,
+            "VkResult",
+            &enum_entry("VK_SUCCESS_ALIAS", None, Some("VK_SUCCESS")),
+            None,
+            "core_1_0",
+        );
+
+        let variants = &infos.get("VkResult").unwrap().variants;
+        assert_eq!(variants.len(), 1);
+        assert_eq!(variants[0].name, "Success");
+    }
+
+    #[test]
+    fn selects_bitmask_storage_width() {
+        assert_eq!(bitmask_bits_ty(Some("VkFlags")), "u32");
+        assert_eq!(bitmask_bits_ty(Some("VkFlags64")), "u64");
+        assert_eq!(bitmask_bits_ty(None), "u32");
+    }
+
+    fn enum_entry(name: &str, value: Option<&str>, alias: Option<&str>) -> EnumEntry {
+        EnumEntry {
+            name: name.to_string(),
+            value: value.map(ToOwned::to_owned),
+            bitpos: None,
+            offset: None,
+            alias: alias.map(ToOwned::to_owned),
+            extends: None,
+            extnumber: None,
+            dir: None,
+            ty: None,
+            api: None,
+        }
+    }
+}

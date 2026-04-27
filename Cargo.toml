@@ -1,0 +1,3 @@
+[workspace]
+members = ["codegen", "volcanic"]
+resolver = "3"
