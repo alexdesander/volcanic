@@ -11143,7 +11143,7 @@ pub type PFN_vkAllocationFunction = unsafe extern "system" fn(
 pub type PFN_vkFreeFunction =
     unsafe extern "system" fn(pUserData: *mut c_void, pMemory: *mut c_void) -> ();
 #[cfg(feature = "core_1_0")]
-pub type PFN_vkVoidFunction = unsafe extern "system" fn() -> ();
+pub type PFN_vkVoidFunction = Option<unsafe extern "system" fn() -> ()>;
 
 // Vulkan command function pointers
 #[cfg(feature = "core_1_0")]
@@ -47227,3 +47227,6 @@ pub struct StdVideoEncodeAV1ReferenceInfo {
     pub reserved1: [u8; 3],
     pub pExtensionHeader: *const StdVideoEncodeAV1ExtensionHeader,
 }
+
+#[cfg(feature = "loader")]
+pub mod loader;

@@ -6,7 +6,7 @@ mod select;
 fn main() {
     let vk = registry::Registry::load("spec/vk.xml");
     let video = registry::Registry::load("spec/video.xml");
-    let bindings = emit::generate(&vk, &video);
+    let generated = emit::generate(&vk, &video);
     let features = select::feature_names(&vk, &video);
 
     let old_file = std::path::Path::new("volcanic/src/generated.rs");
@@ -20,13 +20,16 @@ fn main() {
     }
 
     let out_file = std::path::Path::new("volcanic/src/lib.rs");
-    std::fs::write(out_file, bindings).unwrap();
+    let loader_file = std::path::Path::new("volcanic/src/loader.rs");
+    std::fs::write(out_file, generated.lib_rs).unwrap();
+    std::fs::write(loader_file, generated.loader_rs).unwrap();
     write_crate_features(std::path::Path::new("volcanic/Cargo.toml"), &features);
 
     let status = std::process::Command::new("rustfmt")
         .arg("--edition")
         .arg("2024")
         .arg(out_file)
+        .arg(loader_file)
         .status()
         .expect("failed to run rustfmt");
     assert!(status.success(), "rustfmt failed");
@@ -89,6 +92,7 @@ fn feature_section(features: &[String]) -> String {
         out.push_str(&format!("    \"{feature}\",\n"));
     }
     out.push_str("]\n\n");
+    out.push_str("loader = [\"dep:libloading\"]\n");
     for feature in features {
         let dependencies = feature_dependencies(feature);
         if dependencies.is_empty() {

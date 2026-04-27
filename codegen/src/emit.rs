@@ -59,6 +59,13 @@ enum RequirementExpr {
     False,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CommandScope {
+    Global,
+    Instance,
+    Device,
+}
+
 #[derive(Default)]
 struct Ownership {
     types: IndexMap<String, IndexSet<String>>,
@@ -66,7 +73,12 @@ struct Ownership {
     enums: IndexMap<String, IndexSet<String>>,
 }
 
-pub fn generate(vk: &Registry, video: &Registry) -> String {
+pub struct Generated {
+    pub lib_rs: String,
+    pub loader_rs: String,
+}
+
+pub fn generate(vk: &Registry, video: &Registry) -> Generated {
     let selection = select::select_vulkan(vk, video);
     let enum_index = enum_index(vk, video, &selection);
     let modules = emit_modules(vk, video, &selection, &enum_index);
@@ -109,7 +121,17 @@ pub fn generate(vk: &Registry, video: &Registry) -> String {
         }
     }
 
-    out
+    out.push_str("#[cfg(feature = \"loader\")]\n");
+    out.push_str("pub mod loader;\n");
+
+    let mut loader = generated_header();
+    loader.push('\n');
+    emit_loader_module(&mut loader, &ctx, vk);
+
+    Generated {
+        lib_rs: out,
+        loader_rs: loader,
+    }
 }
 
 struct Context {
@@ -1823,6 +1845,15 @@ fn emit_func_pointers(
         {
             continue;
         }
+        if ty.name == "PFN_vkVoidFunction" {
+            emit_type(
+                out,
+                ctx,
+                &ty.name,
+                "pub type PFN_vkVoidFunction = Option<unsafe extern \"system\" fn() -> ()>;\n",
+            );
+            continue;
+        }
         let func = ty.func.as_ref().unwrap();
         let ret = rust_decl_type(ctx, &func.proto, true);
         let params = params(ctx, &func.params);
@@ -1894,6 +1925,433 @@ fn resolve_command_signature<'a>(
     }
 }
 
+fn emit_loader_module(out: &mut String, ctx: &Context, vk: &Registry) {
+    let selected_commands = selected_command_names(ctx);
+    let commands: IndexMap<_, _> = vk
+        .commands
+        .iter()
+        .map(|command| (command.name.as_str(), command))
+        .collect();
+    let handle_parents = handle_parent_map(vk);
+    let dispatchable_handles = dispatchable_handle_names(vk);
+    let mut global = Vec::new();
+    let mut instance = Vec::new();
+    let mut device = Vec::new();
+
+    for command in &vk.commands {
+        if !selected_commands.contains(command.name.as_str())
+            || !select::api_matches(command.api.as_deref())
+        {
+            continue;
+        }
+        match command_scope(command, &commands, &handle_parents, &dispatchable_handles) {
+            CommandScope::Global => global.push(command),
+            CommandScope::Instance => instance.push(command),
+            CommandScope::Device => device.push(command),
+        }
+    }
+
+    out.push_str("use super::*;\n");
+    out.push_str("use core::ffi::CStr;\n\n");
+    emit_load_error(out);
+    emit_loader_helpers(out);
+    emit_loader_struct(
+        out,
+        ctx,
+        &commands,
+        "CmdsGlobal",
+        CommandScope::Global,
+        &global,
+    );
+    emit_loader_struct(
+        out,
+        ctx,
+        &commands,
+        "CmdsInstance",
+        CommandScope::Instance,
+        &instance,
+    );
+    emit_loader_struct(
+        out,
+        ctx,
+        &commands,
+        "CmdsDevice",
+        CommandScope::Device,
+        &device,
+    );
+}
+
+fn emit_load_error(out: &mut String) {
+    out.push_str("#[derive(Debug)]\n");
+    out.push_str("pub enum LoadError {\n");
+    out.push_str("    Symbol {\n");
+    out.push_str("        name: &'static CStr,\n");
+    out.push_str("        source: libloading::Error,\n");
+    out.push_str("    },\n");
+    out.push_str("    MissingBootstrap {\n");
+    out.push_str("        name: &'static CStr,\n");
+    out.push_str("    },\n");
+    out.push_str("}\n\n");
+
+    out.push_str("impl core::fmt::Display for LoadError {\n");
+    out.push_str(
+        "    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {\n",
+    );
+    out.push_str("        match self {\n");
+    out.push_str("            Self::Symbol { name, source } => write!(\n");
+    out.push_str("                formatter,\n");
+    out.push_str("                \"failed to load Vulkan loader symbol `{}`: {source}\",\n");
+    out.push_str("                name.to_str().unwrap_or(\"<invalid symbol>\")\n");
+    out.push_str("            ),\n");
+    out.push_str("            Self::MissingBootstrap { name } => write!(\n");
+    out.push_str("                formatter,\n");
+    out.push_str(
+        "                \"Vulkan loader did not return required bootstrap symbol `{}`\",\n",
+    );
+    out.push_str("                name.to_str().unwrap_or(\"<invalid symbol>\")\n");
+    out.push_str("            ),\n");
+    out.push_str("        }\n");
+    out.push_str("    }\n");
+    out.push_str("}\n\n");
+
+    out.push_str("impl std::error::Error for LoadError {\n");
+    out.push_str("    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {\n");
+    out.push_str("        match self {\n");
+    out.push_str("            Self::Symbol { source, .. } => Some(source),\n");
+    out.push_str("            Self::MissingBootstrap { .. } => None,\n");
+    out.push_str("        }\n");
+    out.push_str("    }\n");
+    out.push_str("}\n\n");
+}
+
+fn emit_loader_helpers(out: &mut String) {
+    out.push_str("#[cfg(feature = \"core_1_0\")]\n");
+    out.push_str("unsafe fn load_get_instance_proc_addr(\n");
+    out.push_str("    library: &libloading::Library,\n");
+    out.push_str(") -> Result<PFN_vkGetInstanceProcAddr, LoadError> {\n");
+    out.push_str(
+        "    unsafe { library.get::<PFN_vkGetInstanceProcAddr>(c\"vkGetInstanceProcAddr\") }\n",
+    );
+    out.push_str("        .map(|symbol| *symbol)\n");
+    out.push_str("        .map_err(|source| LoadError::Symbol {\n");
+    out.push_str("            name: c\"vkGetInstanceProcAddr\",\n");
+    out.push_str("            source,\n");
+    out.push_str("        })\n");
+    out.push_str("}\n\n");
+
+    out.push_str("#[cfg(feature = \"core_1_0\")]\n");
+    out.push_str("unsafe fn load_global_command<T: Copy>(\n");
+    out.push_str("    get_instance_proc_addr: PFN_vkGetInstanceProcAddr,\n");
+    out.push_str("    name: &'static CStr,\n");
+    out.push_str(") -> Option<T> {\n");
+    out.push_str("    unsafe { cast_vk_function(get_instance_proc_addr(core::ptr::null_mut(), name.as_ptr())) }\n");
+    out.push_str("}\n\n");
+
+    out.push_str("#[cfg(feature = \"core_1_0\")]\n");
+    out.push_str("unsafe fn load_instance_command<T: Copy>(\n");
+    out.push_str("    get_instance_proc_addr: PFN_vkGetInstanceProcAddr,\n");
+    out.push_str("    instance: VkInstance,\n");
+    out.push_str("    name: &'static CStr,\n");
+    out.push_str(") -> Option<T> {\n");
+    out.push_str(
+        "    unsafe { cast_vk_function(get_instance_proc_addr(instance, name.as_ptr())) }\n",
+    );
+    out.push_str("}\n\n");
+
+    out.push_str("#[cfg(feature = \"core_1_0\")]\n");
+    out.push_str("unsafe fn load_device_command<T: Copy>(\n");
+    out.push_str("    get_device_proc_addr: PFN_vkGetDeviceProcAddr,\n");
+    out.push_str("    device: VkDevice,\n");
+    out.push_str("    name: &'static CStr,\n");
+    out.push_str(") -> Option<T> {\n");
+    out.push_str("    unsafe { cast_vk_function(get_device_proc_addr(device, name.as_ptr())) }\n");
+    out.push_str("}\n\n");
+
+    out.push_str("#[cfg(feature = \"core_1_0\")]\n");
+    out.push_str(
+        "unsafe fn cast_vk_function<T: Copy>(function: PFN_vkVoidFunction) -> Option<T> {\n",
+    );
+    out.push_str("    function.map(|function| {\n");
+    out.push_str(
+        "        assert_eq!(core::mem::size_of::<T>(), core::mem::size_of_val(&function));\n",
+    );
+    out.push_str("        unsafe { core::mem::transmute_copy(&function) }\n");
+    out.push_str("    })\n");
+    out.push_str("}\n\n");
+}
+
+fn selected_command_names(ctx: &Context) -> IndexSet<&str> {
+    ctx.ownership
+        .types
+        .keys()
+        .filter_map(|name| name.strip_prefix("PFN_"))
+        .collect()
+}
+
+fn emit_loader_struct(
+    out: &mut String,
+    ctx: &Context,
+    commands: &IndexMap<&str, &Command>,
+    struct_name: &str,
+    scope: CommandScope,
+    struct_commands: &[&Command],
+) {
+    out.push_str("    #[derive(Clone, Copy, Default)]\n");
+    out.push_str(&format!("    pub struct {struct_name} {{\n"));
+    for command in struct_commands {
+        let pfn = format!("PFN_{}", command.name);
+        emit_cfg(out, ctx.type_features(&pfn), "        ");
+        out.push_str(&format!("        pub {}: Option<{pfn}>,\n", command.name));
+    }
+    out.push_str("    }\n\n");
+
+    out.push_str(&format!("    impl {struct_name} {{\n"));
+    emit_loader_load_method(out, ctx, scope, struct_commands);
+    for command in struct_commands {
+        emit_loader_method(out, ctx, commands, command);
+    }
+    out.push_str("    }\n\n");
+}
+
+fn emit_loader_load_method(
+    out: &mut String,
+    ctx: &Context,
+    scope: CommandScope,
+    struct_commands: &[&Command],
+) {
+    out.push_str("        #[cfg(feature = \"core_1_0\")]\n");
+    match scope {
+        CommandScope::Global => {
+            out.push_str(
+                "        pub unsafe fn load(library: &libloading::Library) -> Result<Self, LoadError> {\n",
+            );
+            out.push_str(
+                "            let get_instance_proc_addr = unsafe { load_get_instance_proc_addr(library)? };\n",
+            );
+            out.push_str("            Ok(Self {\n");
+            for command in struct_commands {
+                emit_loader_load_field(
+                    out,
+                    ctx,
+                    command,
+                    "load_global_command(get_instance_proc_addr, ",
+                    ")",
+                    Some("get_instance_proc_addr"),
+                );
+            }
+        }
+        CommandScope::Instance => {
+            out.push_str("        pub unsafe fn load(\n");
+            out.push_str("            library: &libloading::Library,\n");
+            out.push_str("            instance: VkInstance,\n");
+            out.push_str("        ) -> Result<Self, LoadError> {\n");
+            out.push_str(
+                "            let get_instance_proc_addr = unsafe { load_get_instance_proc_addr(library)? };\n",
+            );
+            out.push_str("            Ok(Self {\n");
+            for command in struct_commands {
+                emit_loader_load_field(
+                    out,
+                    ctx,
+                    command,
+                    "load_instance_command(get_instance_proc_addr, instance, ",
+                    ")",
+                    None,
+                );
+            }
+        }
+        CommandScope::Device => {
+            out.push_str("        pub unsafe fn load(\n");
+            out.push_str("            library: &libloading::Library,\n");
+            out.push_str("            instance: VkInstance,\n");
+            out.push_str("            device: VkDevice,\n");
+            out.push_str("        ) -> Result<Self, LoadError> {\n");
+            out.push_str(
+                "            let get_instance_proc_addr = unsafe { load_get_instance_proc_addr(library)? };\n",
+            );
+            out.push_str(
+                "            let get_device_proc_addr: PFN_vkGetDeviceProcAddr = unsafe {\n",
+            );
+            out.push_str(
+                "                load_instance_command(get_instance_proc_addr, instance, c\"vkGetDeviceProcAddr\")\n",
+            );
+            out.push_str("            }\n");
+            out.push_str("            .ok_or(LoadError::MissingBootstrap {\n");
+            out.push_str("                name: c\"vkGetDeviceProcAddr\",\n");
+            out.push_str("            })?;\n");
+            out.push_str("            Ok(Self {\n");
+            for command in struct_commands {
+                emit_loader_load_field(
+                    out,
+                    ctx,
+                    command,
+                    "load_device_command(get_device_proc_addr, device, ",
+                    ")",
+                    None,
+                );
+            }
+        }
+    }
+    out.push_str("            })\n");
+    out.push_str("        }\n");
+}
+
+fn emit_loader_load_field(
+    out: &mut String,
+    ctx: &Context,
+    command: &Command,
+    load_prefix: &str,
+    load_suffix: &str,
+    direct_value: Option<&str>,
+) {
+    let pfn = format!("PFN_{}", command.name);
+    emit_cfg(out, ctx.type_features(&pfn), "            ");
+    if let Some(value) = direct_value.filter(|_| command.name == "vkGetInstanceProcAddr") {
+        out.push_str(&format!("            {}: Some({value}),\n", command.name));
+    } else {
+        out.push_str(&format!(
+            "            {}: unsafe {{ {load_prefix}c\"{}\"{load_suffix} }},\n",
+            command.name, command.name
+        ));
+    }
+}
+
+fn emit_loader_method(
+    out: &mut String,
+    ctx: &Context,
+    commands: &IndexMap<&str, &Command>,
+    command: &Command,
+) {
+    let pfn = format!("PFN_{}", command.name);
+    let signature = resolve_command_signature(command, commands);
+    let ret = rust_decl_type(ctx, signature.proto.as_ref().unwrap(), true);
+    let params = params(ctx, &signature.params);
+    let args = call_args(&signature.params);
+
+    emit_cfg(out, ctx.type_features(&pfn), "        ");
+    if params.is_empty() {
+        out.push_str(&format!(
+            "        pub unsafe fn {}(&self) -> {ret} {{\n",
+            command.name
+        ));
+    } else {
+        out.push_str(&format!(
+            "        pub unsafe fn {}(&self, {params}) -> {ret} {{\n",
+            command.name
+        ));
+    }
+    out.push_str(&format!(
+        "            unsafe {{ (self.{}.unwrap())({args}) }}\n",
+        command.name
+    ));
+    out.push_str("        }\n");
+}
+
+fn command_scope(
+    command: &Command,
+    commands: &IndexMap<&str, &Command>,
+    handle_parents: &IndexMap<String, String>,
+    dispatchable_handles: &IndexSet<String>,
+) -> CommandScope {
+    match command.name.as_str() {
+        "vkGetInstanceProcAddr" => return CommandScope::Global,
+        "vkGetDeviceProcAddr" => return CommandScope::Instance,
+        _ => {}
+    }
+
+    let signature = resolve_command_signature(command, commands);
+    let Some(first_param) = signature
+        .params
+        .iter()
+        .find(|param| select::api_matches(param.api.as_deref()))
+    else {
+        return CommandScope::Global;
+    };
+    let handle = first_param.base.as_str();
+    if !dispatchable_handles.contains(handle) {
+        return CommandScope::Global;
+    }
+    command_scope_for_handle(handle, handle_parents)
+}
+
+fn command_scope_for_handle(
+    handle: &str,
+    handle_parents: &IndexMap<String, String>,
+) -> CommandScope {
+    match handle {
+        "VkInstance" | "VkPhysicalDevice" => return CommandScope::Instance,
+        "VkDevice" => return CommandScope::Device,
+        _ => {}
+    }
+
+    let mut current = handle;
+    let mut seen = IndexSet::new();
+    while let Some(parent) = handle_parents.get(current) {
+        if !seen.insert(current.to_string()) {
+            break;
+        }
+        match parent.as_str() {
+            "VkDevice" => return CommandScope::Device,
+            "VkInstance" | "VkPhysicalDevice" => return CommandScope::Instance,
+            _ => current = parent,
+        }
+    }
+    CommandScope::Global
+}
+
+fn handle_parent_map(vk: &Registry) -> IndexMap<String, String> {
+    vk.types
+        .iter()
+        .filter(|ty| ty.category == "handle")
+        .filter(|ty| select::api_matches(ty.api.as_deref()))
+        .filter_map(|ty| {
+            ty.parent
+                .as_ref()
+                .map(|parent| (ty.name.clone(), parent.clone()))
+        })
+        .collect()
+}
+
+fn dispatchable_handle_names(vk: &Registry) -> IndexSet<String> {
+    let handle_aliases: IndexMap<_, _> = vk
+        .types
+        .iter()
+        .filter(|ty| ty.category == "handle")
+        .filter_map(|ty| {
+            ty.alias
+                .as_ref()
+                .map(|alias| (ty.name.clone(), alias.clone()))
+        })
+        .collect();
+    let mut handles: IndexSet<_> = vk
+        .types
+        .iter()
+        .filter(|ty| ty.category == "handle")
+        .filter(|ty| select::api_matches(ty.api.as_deref()))
+        .filter(|ty| {
+            ty.handle_macro
+                .as_deref()
+                .is_some_and(|name| name != "VK_DEFINE_NON_DISPATCHABLE_HANDLE")
+        })
+        .map(|ty| ty.name.clone())
+        .collect();
+
+    loop {
+        let mut changed = false;
+        for (name, alias) in &handle_aliases {
+            if !handles.contains(name) && handles.contains(alias) {
+                handles.insert(name.clone());
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    handles
+}
+
 fn params(ctx: &Context, decls: &[Decl]) -> String {
     decls
         .iter()
@@ -1905,6 +2363,15 @@ fn params(ctx: &Context, decls: &[Decl]) -> String {
                 rust_decl_type(ctx, decl, false)
             )
         })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn call_args(decls: &[Decl]) -> String {
+    decls
+        .iter()
+        .filter(|decl| select::api_matches(decl.api.as_deref()))
+        .map(|decl| rust_ident(&decl.name))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -2382,6 +2849,67 @@ mod tests {
         assert_eq!(bitmask_bits_ty(None), "u32");
     }
 
+    #[test]
+    fn classifies_command_scopes() {
+        let commands = vec![
+            command("vkCreateInstance", &[]),
+            command("vkGetInstanceProcAddr", &[("instance", "VkInstance")]),
+            command("vkGetDeviceProcAddr", &[("device", "VkDevice")]),
+            command(
+                "vkGetPhysicalDeviceProperties",
+                &[("physicalDevice", "VkPhysicalDevice")],
+            ),
+            command("vkQueueSubmit", &[("queue", "VkQueue")]),
+            command("vkCmdDraw", &[("commandBuffer", "VkCommandBuffer")]),
+        ];
+        let command_map: IndexMap<_, _> = commands
+            .iter()
+            .map(|command| (command.name.as_str(), command))
+            .collect();
+        let handle_parents = IndexMap::from([
+            ("VkPhysicalDevice".to_string(), "VkInstance".to_string()),
+            ("VkDevice".to_string(), "VkPhysicalDevice".to_string()),
+            ("VkQueue".to_string(), "VkDevice".to_string()),
+            ("VkCommandBuffer".to_string(), "VkCommandPool".to_string()),
+            ("VkCommandPool".to_string(), "VkDevice".to_string()),
+        ]);
+        let dispatchable_handles = IndexSet::from([
+            "VkInstance".to_string(),
+            "VkPhysicalDevice".to_string(),
+            "VkDevice".to_string(),
+            "VkQueue".to_string(),
+            "VkCommandBuffer".to_string(),
+        ]);
+
+        let scope = |name| {
+            command_scope(
+                command_map.get(name).copied().unwrap(),
+                &command_map,
+                &handle_parents,
+                &dispatchable_handles,
+            )
+        };
+
+        assert_eq!(scope("vkCreateInstance"), CommandScope::Global);
+        assert_eq!(scope("vkGetInstanceProcAddr"), CommandScope::Global);
+        assert_eq!(scope("vkGetDeviceProcAddr"), CommandScope::Instance);
+        assert_eq!(
+            scope("vkGetPhysicalDeviceProperties"),
+            CommandScope::Instance
+        );
+        assert_eq!(scope("vkQueueSubmit"), CommandScope::Device);
+        assert_eq!(scope("vkCmdDraw"), CommandScope::Device);
+    }
+
+    #[test]
+    fn renders_loader_call_arguments() {
+        let decls = vec![
+            decl("commandBuffer", "VkCommandBuffer"),
+            decl("type", "VkImageType"),
+        ];
+        assert_eq!(call_args(&decls), "commandBuffer, r#type");
+    }
+
     fn enum_entry(name: &str, value: Option<&str>, alias: Option<&str>) -> EnumEntry {
         EnumEntry {
             name: name.to_string(),
@@ -2394,6 +2922,28 @@ mod tests {
             dir: None,
             ty: None,
             api: None,
+        }
+    }
+
+    fn command(name: &str, params: &[(&str, &str)]) -> Command {
+        Command {
+            name: name.to_string(),
+            api: None,
+            alias: None,
+            proto: Some(decl(name, "void")),
+            params: params.iter().map(|(name, base)| decl(name, base)).collect(),
+        }
+    }
+
+    fn decl(name: &str, base: &str) -> Decl {
+        Decl {
+            name: name.to_string(),
+            api: None,
+            base: base.to_string(),
+            base_const: false,
+            pointer_const: Vec::new(),
+            arrays: Vec::new(),
+            bit_width: None,
         }
     }
 }

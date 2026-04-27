@@ -4,7 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bitflags = { version = "2.11.1", features = ["std"] }
+bitflags = { version = "2", features = ["std"] }
+libloading = { version = "0.9", optional = true }
 
 [features]
 default = []
@@ -483,6 +484,7 @@ everything = [
     "vulkan_video_codec_av1std_encode",
 ]
 
+loader = ["dep:libloading"]
 core_1_0 = []
 core_1_1 = ["core_1_0"]
 core_1_2 = ["core_1_1"]
