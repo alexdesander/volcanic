@@ -7,6 +7,8 @@
 #![allow(unused_imports)]
 #![allow(clippy::missing_safety_doc)]
 
+pub use bitflags;
+
 use core::ffi::{c_char, c_int, c_ulong, c_void};
 
 // Feature requirements
@@ -4714,7 +4716,7 @@ pub type VkDeviceSize = u64;
 #[cfg(feature = "core_1_0")]
 pub type VkDeviceAddress = u64;
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkFramebufferCreateFlags: u32 {
@@ -4722,7 +4724,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkQueryPoolCreateFlags: u32 {
@@ -4730,7 +4732,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkRenderPassCreateFlags: u32 {
@@ -4738,7 +4740,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSamplerCreateFlags: u32 {
@@ -4746,7 +4748,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineLayoutCreateFlags: u32 {
@@ -4754,7 +4756,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCacheCreateFlags: u32 {
@@ -4762,7 +4764,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineDepthStencilStateCreateFlags: u32 {
@@ -4770,7 +4772,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineDynamicStateCreateFlags: u32 {
@@ -4778,7 +4780,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineColorBlendStateCreateFlags: u32 {
@@ -4786,7 +4788,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineMultisampleStateCreateFlags: u32 {
@@ -4794,7 +4796,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineRasterizationStateCreateFlags: u32 {
@@ -4802,7 +4804,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineViewportStateCreateFlags: u32 {
@@ -4810,7 +4812,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineTessellationStateCreateFlags: u32 {
@@ -4818,7 +4820,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineInputAssemblyStateCreateFlags: u32 {
@@ -4826,7 +4828,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineVertexInputStateCreateFlags: u32 {
@@ -4834,7 +4836,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineShaderStageCreateFlags: u32 {
@@ -4842,7 +4844,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDescriptorSetLayoutCreateFlags: u32 {
@@ -4850,7 +4852,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkBufferViewCreateFlags: u32 {
@@ -4858,7 +4860,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkInstanceCreateFlags: u32 {
@@ -4866,7 +4868,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceCreateFlags: u32 {
@@ -4874,7 +4876,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceQueueCreateFlags: u32 {
@@ -4882,7 +4884,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkQueueFlags: u32 {
@@ -4898,7 +4900,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMemoryPropertyFlags: u32 {
@@ -4916,7 +4918,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMemoryHeapFlags: u32 {
@@ -4926,7 +4928,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAccessFlags: u32 {
@@ -4968,7 +4970,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkBufferUsageFlags: u32 {
@@ -4994,7 +4996,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkBufferCreateFlags: u32 {
@@ -5008,7 +5010,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkShaderStageFlags: u32 {
@@ -5032,7 +5034,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageUsageFlags: u32 {
@@ -5056,7 +5058,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageCreateFlags: u32 {
@@ -5074,7 +5076,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageViewCreateFlags: u32 {
@@ -5082,7 +5084,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCreateFlags: u32 {
@@ -5096,7 +5098,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkColorComponentFlags: u32 {
@@ -5112,7 +5114,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkFenceCreateFlags: u32 {
@@ -5122,7 +5124,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSemaphoreCreateFlags: u32 {
@@ -5130,7 +5132,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkFormatFeatureFlags: u32 {
@@ -5164,7 +5166,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkQueryControlFlags: u32 {
@@ -5174,7 +5176,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkQueryResultFlags: u32 {
@@ -5190,7 +5192,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkShaderModuleCreateFlags: u32 {
@@ -5198,7 +5200,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkEventCreateFlags: u32 {
@@ -5206,7 +5208,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCommandPoolCreateFlags: u32 {
@@ -5218,7 +5220,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCommandPoolResetFlags: u32 {
@@ -5228,7 +5230,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCommandBufferResetFlags: u32 {
@@ -5238,7 +5240,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCommandBufferUsageFlags: u32 {
@@ -5252,7 +5254,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkQueryPipelineStatisticFlags: u32 {
@@ -5282,7 +5284,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMemoryMapFlags: u32 {
@@ -5290,7 +5292,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageAspectFlags: u32 {
@@ -5306,7 +5308,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSparseMemoryBindFlags: u32 {
@@ -5316,7 +5318,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSparseImageFormatFlags: u32 {
@@ -5330,7 +5332,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSubpassDescriptionFlags: u32 {
@@ -5338,7 +5340,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineStageFlags: u32 {
@@ -5380,7 +5382,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSampleCountFlags: u32 {
@@ -5402,7 +5404,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAttachmentDescriptionFlags: u32 {
@@ -5412,7 +5414,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkStencilFaceFlags: u32 {
@@ -5428,7 +5430,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCullModeFlags: u32 {
@@ -5444,7 +5446,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDescriptorPoolCreateFlags: u32 {
@@ -5454,7 +5456,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDescriptorPoolResetFlags: u32 {
@@ -5462,7 +5464,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_0")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDependencyFlags: u32 {
@@ -12060,7 +12062,7 @@ pub const VK_API_VERSION_1_1: u32 = VK_MAKE_API_VERSION(0, 1, 1, 0);
 
 // Vulkan types
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSubgroupFeatureFlags: u32 {
@@ -12084,7 +12086,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDescriptorUpdateTemplateCreateFlags: u32 {
@@ -12092,7 +12094,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPeerMemoryFeatureFlags: u32 {
@@ -12108,7 +12110,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMemoryAllocateFlags: u32 {
@@ -12118,7 +12120,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCommandPoolTrimFlags: u32 {
@@ -12126,7 +12128,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalMemoryHandleTypeFlags: u32 {
@@ -12148,7 +12150,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalMemoryFeatureFlags: u32 {
@@ -12162,7 +12164,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalSemaphoreHandleTypeFlags: u32 {
@@ -12182,7 +12184,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalSemaphoreFeatureFlags: u32 {
@@ -12194,7 +12196,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSemaphoreImportFlags: u32 {
@@ -12204,7 +12206,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalFenceHandleTypeFlags: u32 {
@@ -12220,7 +12222,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalFenceFeatureFlags: u32 {
@@ -12232,7 +12234,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkFenceImportFlags: u32 {
@@ -13273,7 +13275,7 @@ pub const VK_API_VERSION_1_2: u32 = VK_MAKE_API_VERSION(0, 1, 2, 0);
 
 // Vulkan types
 #[cfg(feature = "core_1_2")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSemaphoreWaitFlags: u32 {
@@ -13283,7 +13285,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_2")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDescriptorBindingFlags: u32 {
@@ -13299,7 +13301,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_2")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkResolveModeFlags: u32 {
@@ -14213,7 +14215,7 @@ pub const VK_API_VERSION_1_3: u32 = VK_MAKE_API_VERSION(0, 1, 3, 0);
 #[cfg(any(feature = "core_1_3", feature = "vk_khr_synchronization2"))]
 pub type VkFlags64 = u64;
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPrivateDataSlotCreateFlags: u32 {
@@ -14221,7 +14223,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCreationFeedbackFlags: u32 {
@@ -14235,7 +14237,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAccessFlags2: u64 {
@@ -14285,7 +14287,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineStageFlags2: u64 {
@@ -14345,7 +14347,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkFormatFeatureFlags2: u64 {
@@ -14405,7 +14407,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkRenderingFlags: u32 {
@@ -14419,7 +14421,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkToolPurposeFlags: u32 {
@@ -14437,7 +14439,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_3")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSubmitFlags: u32 {
@@ -15359,7 +15361,7 @@ pub const VK_API_VERSION_1_4: u32 = VK_MAKE_API_VERSION(0, 1, 4, 0);
 
 // Vulkan types
 #[cfg(feature = "core_1_4")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMemoryUnmapFlags: u32 {
@@ -15367,7 +15369,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_4")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCreateFlags2: u64 {
@@ -15393,7 +15395,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_4")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkBufferUsageFlags2: u64 {
@@ -15419,7 +15421,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "core_1_4")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkHostImageCopyFlags: u32 {
@@ -16191,7 +16193,7 @@ pub const VK_KHR_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkCompositeAlphaFlagsKHR: u32 {
@@ -16207,7 +16209,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(any(feature = "vk_khr_surface", feature = "vk_khr_display"))]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSurfaceTransformFlagsKHR: u32 {
@@ -16368,7 +16370,7 @@ pub const VK_KHR_swapchain: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_swapchain")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSwapchainCreateFlagsKHR: u32 {
@@ -16376,7 +16378,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceGroupPresentModeFlagsKHR: u32 {
@@ -16572,7 +16574,7 @@ pub const VK_KHR_display: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_display")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDisplayPlaneAlphaFlagsKHR: u32 {
@@ -16588,7 +16590,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_display")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDisplayModeCreateFlagsKHR: u32 {
@@ -16596,7 +16598,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_display")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDisplaySurfaceCreateFlagsKHR: u32 {
@@ -16781,7 +16783,7 @@ pub const VK_KHR_xlib_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_xlib_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkXlibSurfaceCreateFlagsKHR: u32 {
@@ -16831,7 +16833,7 @@ pub const VK_KHR_xcb_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_xcb_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkXcbSurfaceCreateFlagsKHR: u32 {
@@ -16881,7 +16883,7 @@ pub const VK_KHR_wayland_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_wayland_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkWaylandSurfaceCreateFlagsKHR: u32 {
@@ -16931,7 +16933,7 @@ pub const VK_KHR_android_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_android_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAndroidSurfaceCreateFlagsKHR: u32 {
@@ -16973,7 +16975,7 @@ pub const VK_KHR_win32_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_win32_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkWin32SurfaceCreateFlagsKHR: u32 {
@@ -17019,7 +17021,7 @@ pub const VK_EXT_debug_report: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_debug_report")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDebugReportFlagsEXT: u32 {
@@ -17381,7 +17383,7 @@ pub const VK_KHR_video_queue: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoCodecOperationFlagsKHR: u32 {
@@ -17391,7 +17393,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoCapabilityFlagsKHR: u32 {
@@ -17403,7 +17405,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoSessionCreateFlagsKHR: u32 {
@@ -17413,7 +17415,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoSessionParametersCreateFlagsKHR: u32 {
@@ -17421,7 +17423,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoBeginCodingFlagsKHR: u32 {
@@ -17429,7 +17431,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEndCodingFlagsKHR: u32 {
@@ -17437,7 +17439,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoCodingControlFlagsKHR: u32 {
@@ -17447,7 +17449,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoChromaSubsamplingFlagsKHR: u32 {
@@ -17465,7 +17467,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoComponentBitDepthFlagsKHR: u32 {
@@ -17781,7 +17783,7 @@ pub const VK_KHR_video_decode_queue: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_decode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoDecodeUsageFlagsKHR: u32 {
@@ -17797,7 +17799,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_decode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoDecodeCapabilityFlagsKHR: u32 {
@@ -17809,7 +17811,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_decode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoDecodeFlagsKHR: u32 {
@@ -17979,7 +17981,7 @@ pub const VK_EXT_transform_feedback: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_transform_feedback")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineRasterizationStateStreamCreateFlagsEXT: u32 {
@@ -18335,7 +18337,7 @@ pub const VK_KHR_video_encode_h264: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_encode_h264")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH264CapabilityFlagsKHR: u32 {
@@ -18361,7 +18363,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_h264")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH264StdFlagsKHR: u32 {
@@ -18409,7 +18411,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_h264")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH264RateControlFlagsKHR: u32 {
@@ -18627,7 +18629,7 @@ pub const VK_KHR_video_encode_h265: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_encode_h265")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH265CapabilityFlagsKHR: u32 {
@@ -18655,7 +18657,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_h265")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH265StdFlagsKHR: u32 {
@@ -18705,7 +18707,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_h265")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH265RateControlFlagsKHR: u32 {
@@ -18723,7 +18725,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_h265")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH265CtbSizeFlagsKHR: u32 {
@@ -18737,7 +18739,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_h265")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeH265TransformBlockSizeFlagsKHR: u32 {
@@ -18965,7 +18967,7 @@ pub const VK_KHR_video_decode_h264: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_decode_h264")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoDecodeH264PictureLayoutFlagsKHR: u32 {
@@ -19207,7 +19209,7 @@ pub const VK_GGP_stream_descriptor_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ggp_stream_descriptor_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkStreamDescriptorSurfaceCreateFlagsGGP: u32 {
@@ -19313,7 +19315,7 @@ pub const VK_NV_external_memory_capabilities: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_external_memory_capabilities")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalMemoryHandleTypeFlagsNV: u32 {
@@ -19329,7 +19331,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_external_memory_capabilities")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExternalMemoryFeatureFlagsNV: u32 {
@@ -19698,7 +19700,7 @@ pub const VK_NN_vi_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nn_vi_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkViSurfaceCreateFlagsNN: u32 {
@@ -20440,7 +20442,7 @@ pub const VK_EXT_conditional_rendering: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_conditional_rendering")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkConditionalRenderingFlagsEXT: u32 {
@@ -20731,7 +20733,7 @@ pub const VK_EXT_display_surface_counter: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_display_surface_counter")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSurfaceCounterFlagsEXT: u32 {
@@ -21035,7 +21037,7 @@ pub const VK_NV_viewport_swizzle: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_viewport_swizzle")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineViewportSwizzleStateCreateFlagsNV: u32 {
@@ -21099,7 +21101,7 @@ pub const VK_EXT_discard_rectangles: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_discard_rectangles")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineDiscardRectangleStateCreateFlagsEXT: u32 {
@@ -21170,7 +21172,7 @@ pub const VK_EXT_conservative_rasterization: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_conservative_rasterization")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineRasterizationConservativeStateCreateFlagsEXT: u32 {
@@ -21232,7 +21234,7 @@ pub const VK_EXT_depth_clip_enable: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_depth_clip_enable")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineRasterizationDepthClipStateCreateFlagsEXT: u32 {
@@ -21654,7 +21656,7 @@ pub const VK_KHR_performance_query: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_performance_query")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPerformanceCounterDescriptionFlagsKHR: u32 {
@@ -21670,7 +21672,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_performance_query")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAcquireProfilingLockFlagsKHR: u32 {
@@ -22054,7 +22056,7 @@ pub const VK_MVK_ios_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_mvk_ios_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkIOSSurfaceCreateFlagsMVK: u32 {
@@ -22096,7 +22098,7 @@ pub const VK_MVK_macos_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_mvk_macos_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMacOSSurfaceCreateFlagsMVK: u32 {
@@ -22189,7 +22191,7 @@ pub const VK_EXT_debug_utils: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_debug_utils")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDebugUtilsMessageSeverityFlagsEXT: u32 {
@@ -22205,7 +22207,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_debug_utils")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDebugUtilsMessageTypeFlagsEXT: u32 {
@@ -22219,7 +22221,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_debug_utils")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDebugUtilsMessengerCreateFlagsEXT: u32 {
@@ -22227,7 +22229,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_debug_utils")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDebugUtilsMessengerCallbackDataFlagsEXT: u32 {
@@ -22695,7 +22697,7 @@ pub const VK_EXT_descriptor_heap: u32 = 1;
 
 // Vulkan types
 #[cfg(any(feature = "vk_ext_descriptor_heap", feature = "vk_arm_tensors"))]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkTensorViewCreateFlagsARM: u64 {
@@ -22703,7 +22705,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_descriptor_heap")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSpirvResourceTypeFlagsEXT: u32 {
@@ -23512,7 +23514,7 @@ pub const VK_NV_fragment_coverage_to_color: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_fragment_coverage_to_color")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCoverageToColorStateCreateFlagsNV: u32 {
@@ -23547,7 +23549,7 @@ pub const VK_KHR_acceleration_structure: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkGeometryFlagsKHR: u32 {
@@ -23559,7 +23561,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkGeometryInstanceFlagsKHR: u32 {
@@ -23577,7 +23579,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkBuildAccelerationStructureFlagsKHR: u32 {
@@ -23595,7 +23597,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAccelerationStructureCreateFlagsKHR: u32 {
@@ -24346,7 +24348,7 @@ pub const VK_NV_framebuffer_mixed_samples: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_framebuffer_mixed_samples")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCoverageModulationStateCreateFlagsNV: u32 {
@@ -24714,7 +24716,7 @@ pub const VK_EXT_validation_cache: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_validation_cache")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkValidationCacheCreateFlagsEXT: u32 {
@@ -25823,7 +25825,7 @@ pub const VK_AMD_pipeline_compiler_control: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_amd_pipeline_compiler_control")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCompilerControlFlagsAMD: u32 {
@@ -26599,7 +26601,7 @@ pub const VK_EXT_present_timing: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_present_timing")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPresentStageFlagsEXT: u32 {
@@ -26615,7 +26617,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_present_timing")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPastPresentationTimingFlagsEXT: u32 {
@@ -26627,7 +26629,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_present_timing")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPresentTimingInfoFlagsEXT: u32 {
@@ -27086,7 +27088,7 @@ pub const VK_FUCHSIA_imagepipe_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_fuchsia_imagepipe_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImagePipeSurfaceCreateFlagsFUCHSIA: u32 {
@@ -27147,7 +27149,7 @@ pub const VK_EXT_metal_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_metal_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMetalSurfaceCreateFlagsEXT: u32 {
@@ -27516,7 +27518,7 @@ pub const VK_AMD_shader_core_properties2: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_amd_shader_core_properties2")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkShaderCorePropertiesFlagsAMD: u32 {
@@ -28146,7 +28148,7 @@ pub const VK_NV_coverage_reduction_mode: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_coverage_reduction_mode")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPipelineCoverageReductionStateCreateFlagsNV: u32 {
@@ -28408,7 +28410,7 @@ pub const VK_EXT_headless_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_headless_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkHeadlessSurfaceCreateFlagsEXT: u32 {
@@ -29207,7 +29209,7 @@ pub const VK_NV_device_generated_commands: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_device_generated_commands")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkIndirectCommandsLayoutUsageFlagsNV: u32 {
@@ -29221,7 +29223,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_device_generated_commands")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkIndirectStateFlagsNV: u32 {
@@ -29668,7 +29670,7 @@ pub const VK_EXT_device_memory_report: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_device_memory_report")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceMemoryReportFlagsEXT: u32 {
@@ -30071,7 +30073,7 @@ pub const VK_KHR_video_encode_queue: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeFlagsKHR: u32 {
@@ -30079,7 +30081,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeUsageFlagsKHR: u32 {
@@ -30097,7 +30099,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeContentFlagsKHR: u32 {
@@ -30113,7 +30115,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeCapabilityFlagsKHR: u32 {
@@ -30125,7 +30127,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeFeedbackFlagsKHR: u32 {
@@ -30139,7 +30141,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeRateControlFlagsKHR: u32 {
@@ -30147,7 +30149,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_queue")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeRateControlModeFlagsKHR: u32 {
@@ -30404,7 +30406,7 @@ pub const VK_NV_device_diagnostics_config: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_device_diagnostics_config")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceDiagnosticsConfigFlagsNV: u32 {
@@ -30641,7 +30643,7 @@ pub const VK_QCOM_tile_shading: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_qcom_tile_shading")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkTileShadingRenderPassFlagsQCOM: u32 {
@@ -30784,7 +30786,7 @@ pub const VK_EXT_metal_objects: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_metal_objects")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkExportMetalObjectTypeFlagsEXT: u32 {
@@ -31668,7 +31670,7 @@ pub const VK_KHR_device_address_commands: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_device_address_commands")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAddressCommandFlagsKHR: u32 {
@@ -32034,7 +32036,7 @@ pub const VK_EXT_graphics_pipeline_library: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_graphics_pipeline_library")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkGraphicsPipelineLibraryFlagsEXT: u32 {
@@ -32292,7 +32294,7 @@ pub const VK_NV_ray_tracing_motion_blur: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_ray_tracing_motion_blur")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAccelerationStructureMotionInfoFlagsNV: u32 {
@@ -32300,7 +32302,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_ray_tracing_motion_blur")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAccelerationStructureMotionInstanceFlagsNV: u32 {
@@ -32745,7 +32747,7 @@ pub const VK_EXT_image_compression_control: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_image_compression_control")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageCompressionFlagsEXT: u32 {
@@ -32761,7 +32763,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_image_compression_control")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageCompressionFixedRateFlagsEXT: u32 {
@@ -33088,7 +33090,7 @@ pub const VK_EXT_directfb_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_directfb_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDirectFBSurfaceCreateFlagsEXT: u32 {
@@ -33260,7 +33262,7 @@ pub const VK_EXT_device_address_binding_report: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_device_address_binding_report")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceAddressBindingFlagsEXT: u32 {
@@ -33658,7 +33660,7 @@ pub const VK_FUCHSIA_buffer_collection: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_fuchsia_buffer_collection")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageFormatConstraintsFlagsFUCHSIA: u32 {
@@ -33666,7 +33668,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_fuchsia_buffer_collection")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkImageConstraintsInfoFlagsFUCHSIA: u32 {
@@ -34046,7 +34048,7 @@ pub const VK_EXT_frame_boundary: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_frame_boundary")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkFrameBoundaryFlagsEXT: u32 {
@@ -34203,7 +34205,7 @@ pub const VK_QNX_screen_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_qnx_screen_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkScreenSurfaceCreateFlagsQNX: u32 {
@@ -34420,7 +34422,7 @@ pub const VK_VALVE_video_encode_rgb_conversion: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_valve_video_encode_rgb_conversion")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeRgbModelConversionFlagsVALVE: u32 {
@@ -34438,7 +34440,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_valve_video_encode_rgb_conversion")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeRgbRangeCompressionFlagsVALVE: u32 {
@@ -34450,7 +34452,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_valve_video_encode_rgb_conversion")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeRgbChromaOffsetFlagsVALVE: u32 {
@@ -34698,7 +34700,7 @@ pub const VK_EXT_opacity_micromap: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_opacity_micromap")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkBuildMicromapFlagsEXT: u32 {
@@ -34712,7 +34714,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_opacity_micromap")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMicromapCreateFlagsEXT: u32 {
@@ -35409,7 +35411,7 @@ pub const VK_ARM_scheduling_controls: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_scheduling_controls")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPhysicalDeviceSchedulingControlsFlagsARM: u64 {
@@ -36710,7 +36712,7 @@ pub const VK_LUNARG_direct_driver_loading: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_lunarg_direct_driver_loading")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDirectDriverLoadingFlagsLUNARG: u32 {
@@ -36768,7 +36770,7 @@ pub const VK_ARM_tensors: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_tensors")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkTensorCreateFlagsARM: u64 {
@@ -36780,7 +36782,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_arm_tensors")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkTensorUsageFlagsARM: u64 {
@@ -37269,7 +37271,7 @@ pub const VK_NV_optical_flow: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkOpticalFlowGridSizeFlagsNV: u32 {
@@ -37287,7 +37289,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkOpticalFlowUsageFlagsNV: u32 {
@@ -37307,7 +37309,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkOpticalFlowSessionCreateFlagsNV: u32 {
@@ -37325,7 +37327,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkOpticalFlowExecuteFlagsNV: u32 {
@@ -38230,7 +38232,7 @@ pub const VK_EXT_shader_object: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_shader_object")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkShaderCreateFlagsEXT: u32 {
@@ -38611,7 +38613,7 @@ pub const VK_KHR_surface_maintenance1: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_surface_maintenance1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPresentScalingFlagsKHR: u32 {
@@ -38631,7 +38633,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_surface_maintenance1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPresentGravityFlagsKHR: u32 {
@@ -39538,7 +39540,7 @@ pub const VK_ARM_data_graph: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_data_graph")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphPipelineSessionCreateFlagsARM: u64 {
@@ -39548,7 +39550,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_arm_data_graph")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphPipelineDispatchFlagsARM: u64 {
@@ -39940,7 +39942,7 @@ pub const VK_ARM_data_graph_instruction_set_tosa: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_data_graph_instruction_set_tosa")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphTOSAQualityFlagsARM: u32 {
@@ -40151,7 +40153,7 @@ pub const VK_KHR_video_encode_av1: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_encode_av1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeAV1CapabilityFlagsKHR: u32 {
@@ -40169,7 +40171,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_av1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeAV1StdFlagsKHR: u32 {
@@ -40185,7 +40187,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_av1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeAV1RateControlFlagsKHR: u32 {
@@ -40201,7 +40203,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_video_encode_av1")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeAV1SuperblockSizeFlagsKHR: u32 {
@@ -41259,7 +41261,7 @@ pub const VK_KHR_copy_memory_indirect: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_copy_memory_indirect")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAddressCopyFlagsKHR: u32 {
@@ -41372,7 +41374,7 @@ pub const VK_EXT_memory_decompression: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_memory_decompression")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkMemoryDecompressionMethodFlagsEXT: u64 {
@@ -41516,7 +41518,7 @@ pub const VK_KHR_video_encode_intra_refresh: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_video_encode_intra_refresh")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkVideoEncodeIntraRefreshModeFlagsKHR: u32 {
@@ -42095,7 +42097,7 @@ pub const VK_NV_cluster_acceleration_structure: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_cluster_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkClusterAccelerationStructureGeometryFlagsNV: u32 {
@@ -42109,7 +42111,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_cluster_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkClusterAccelerationStructureClusterFlagsNV: u32 {
@@ -42119,7 +42121,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_cluster_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkClusterAccelerationStructureAddressResolutionFlagsNV: u32 {
@@ -42141,7 +42143,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_nv_cluster_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkClusterAccelerationStructureIndexFormatFlagsNV: u32 {
@@ -42421,7 +42423,7 @@ pub const VK_NV_partitioned_acceleration_structure: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_nv_partitioned_acceleration_structure")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPartitionedAccelerationStructureInstanceFlagsNV: u32 {
@@ -42580,7 +42582,7 @@ pub const VK_EXT_device_generated_commands: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ext_device_generated_commands")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkIndirectCommandsLayoutUsageFlagsEXT: u32 {
@@ -42592,7 +42594,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_ext_device_generated_commands")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkIndirectCommandsInputModeFlagsEXT: u32 {
@@ -42980,7 +42982,7 @@ pub const VK_KHR_device_fault: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_device_fault")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDeviceFaultFlagsKHR: u32 {
@@ -43131,7 +43133,7 @@ pub const VK_KHR_maintenance8: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_maintenance8")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkAccessFlags3KHR: u64 {
@@ -43494,7 +43496,7 @@ pub const VK_OHOS_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_ohos_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkSurfaceCreateFlagsOHOS: u32 {
@@ -43746,7 +43748,7 @@ pub const VK_ARM_performance_counters_by_region: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_performance_counters_by_region")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkPerformanceCounterDescriptionFlagsARM: u32 {
@@ -43831,7 +43833,7 @@ pub const VK_ARM_shader_instrumentation: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_shader_instrumentation")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkShaderInstrumentationValuesFlagsARM: u32 {
@@ -44356,7 +44358,7 @@ pub const VK_KHR_maintenance10: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_khr_maintenance10")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkRenderingAttachmentFlagsKHR: u32 {
@@ -44364,7 +44366,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_khr_maintenance10")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkResolveImageFlagsKHR: u32 {
@@ -44490,7 +44492,7 @@ pub const VK_ARM_data_graph_optical_flow: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_arm_data_graph_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphOpticalFlowGridSizeFlagsARM: u32 {
@@ -44508,7 +44510,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_arm_data_graph_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphOpticalFlowImageUsageFlagsARM: u32 {
@@ -44526,7 +44528,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_arm_data_graph_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphOpticalFlowCreateFlagsARM: u32 {
@@ -44540,7 +44542,7 @@ bitflags::bitflags! {
     }
 }
 #[cfg(feature = "vk_arm_data_graph_optical_flow")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkDataGraphOpticalFlowExecuteFlagsARM: u32 {
@@ -44886,7 +44888,7 @@ pub const VK_SEC_ubm_surface: u32 = 1;
 
 // Vulkan types
 #[cfg(feature = "vk_sec_ubm_surface")]
-bitflags::bitflags! {
+crate::bitflags::bitflags! {
     #[repr(transparent)]
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
     pub struct VkUbmSurfaceCreateFlagsSEC: u32 {

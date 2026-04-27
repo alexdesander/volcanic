@@ -91,6 +91,7 @@ pub fn generate(vk: &Registry, video: &Registry) -> Generated {
     out.push_str("#![allow(non_upper_case_globals)]\n");
     out.push_str("#![allow(unused_imports)]\n");
     out.push_str("#![allow(clippy::missing_safety_doc)]\n\n");
+    out.push_str("pub use bitflags;\n\n");
     out.push_str("use core::ffi::{c_char, c_int, c_ulong, c_void};\n\n");
 
     emit_feature_requirement_errors(&mut out, vk, &modules);
@@ -1585,7 +1586,7 @@ fn emit_bitflags_type(out: &mut String, ctx: &mut Context, registry: &Registry, 
     }
 
     emit_cfg(out, ctx.type_features(&ty.name), "");
-    out.push_str("bitflags::bitflags! {\n");
+    out.push_str("crate::bitflags::bitflags! {\n");
     out.push_str("    #[repr(transparent)]\n");
     out.push_str("    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n");
     out.push_str(&format!(
