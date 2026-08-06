@@ -362,7 +362,10 @@ pub struct CmdsInstance {
     pub vkEnumeratePhysicalDeviceGroups: Option<PFN_vkEnumeratePhysicalDeviceGroups>,
     #[cfg(feature = "vk_khr_device_group_creation")]
     pub vkEnumeratePhysicalDeviceGroupsKHR: Option<PFN_vkEnumeratePhysicalDeviceGroupsKHR>,
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+    ))]
     pub vkGetPhysicalDevicePresentRectanglesKHR:
         Option<PFN_vkGetPhysicalDevicePresentRectanglesKHR>,
     #[cfg(feature = "vk_mvk_ios_surface")]
@@ -1030,7 +1033,10 @@ impl CmdsInstance {
                     c"vkEnumeratePhysicalDeviceGroupsKHR",
                 )
             },
-            #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+            #[cfg(any(
+                all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+                all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+            ))]
             vkGetPhysicalDevicePresentRectanglesKHR: unsafe {
                 load_instance_command(
                     get_instance_proc_addr,
@@ -2405,7 +2411,10 @@ impl CmdsInstance {
             )
         }
     }
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+    ))]
     pub unsafe fn vkGetPhysicalDevicePresentRectanglesKHR(
         &self,
         physicalDevice: VkPhysicalDevice,
@@ -3312,7 +3321,10 @@ pub struct CmdsDevice {
     pub vkCmdBeginConditionalRenderingEXT: Option<PFN_vkCmdBeginConditionalRenderingEXT>,
     #[cfg(feature = "vk_ext_conditional_rendering")]
     pub vkCmdEndConditionalRenderingEXT: Option<PFN_vkCmdEndConditionalRenderingEXT>,
-    #[cfg(feature = "vk_ext_custom_resolve")]
+    #[cfg(all(
+        feature = "vk_ext_custom_resolve",
+        any(feature = "core_1_3", feature = "vk_khr_dynamic_rendering")
+    ))]
     pub vkCmdBeginCustomResolveEXT: Option<PFN_vkCmdBeginCustomResolveEXT>,
     #[cfg(feature = "core_1_0")]
     pub vkCmdResetQueryPool: Option<PFN_vkCmdResetQueryPool>,
@@ -3454,11 +3466,20 @@ pub struct CmdsDevice {
     pub vkCmdSetDeviceMask: Option<PFN_vkCmdSetDeviceMask>,
     #[cfg(feature = "vk_khr_device_group")]
     pub vkCmdSetDeviceMaskKHR: Option<PFN_vkCmdSetDeviceMaskKHR>,
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+    ))]
     pub vkGetDeviceGroupPresentCapabilitiesKHR: Option<PFN_vkGetDeviceGroupPresentCapabilitiesKHR>,
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+    ))]
     pub vkGetDeviceGroupSurfacePresentModesKHR: Option<PFN_vkGetDeviceGroupSurfacePresentModesKHR>,
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_swapchain")
+    ))]
     pub vkAcquireNextImage2KHR: Option<PFN_vkAcquireNextImage2KHR>,
     #[cfg(feature = "core_1_1")]
     pub vkCmdDispatchBase: Option<PFN_vkCmdDispatchBase>,
@@ -3479,8 +3500,14 @@ pub struct CmdsDevice {
     #[cfg(feature = "core_1_4")]
     pub vkCmdPushDescriptorSetWithTemplate: Option<PFN_vkCmdPushDescriptorSetWithTemplate>,
     #[cfg(any(
-        feature = "vk_khr_push_descriptor",
-        feature = "vk_khr_descriptor_update_template"
+        all(
+            feature = "vk_khr_descriptor_update_template",
+            feature = "vk_khr_push_descriptor"
+        ),
+        all(
+            feature = "vk_khr_push_descriptor",
+            any(feature = "core_1_1", feature = "vk_khr_descriptor_update_template")
+        )
     ))]
     pub vkCmdPushDescriptorSetWithTemplateKHR: Option<PFN_vkCmdPushDescriptorSetWithTemplateKHR>,
     #[cfg(feature = "vk_ext_hdr_metadata")]
@@ -3653,13 +3680,27 @@ pub struct CmdsDevice {
     pub vkCmdDrawMeshTasksNV: Option<PFN_vkCmdDrawMeshTasksNV>,
     #[cfg(feature = "vk_nv_mesh_shader")]
     pub vkCmdDrawMeshTasksIndirectNV: Option<PFN_vkCmdDrawMeshTasksIndirectNV>,
-    #[cfg(feature = "vk_nv_mesh_shader")]
+    #[cfg(all(
+        feature = "vk_nv_mesh_shader",
+        any(
+            feature = "core_1_2",
+            feature = "vk_amd_draw_indirect_count",
+            feature = "vk_khr_draw_indirect_count"
+        )
+    ))]
     pub vkCmdDrawMeshTasksIndirectCountNV: Option<PFN_vkCmdDrawMeshTasksIndirectCountNV>,
     #[cfg(feature = "vk_ext_mesh_shader")]
     pub vkCmdDrawMeshTasksEXT: Option<PFN_vkCmdDrawMeshTasksEXT>,
     #[cfg(feature = "vk_ext_mesh_shader")]
     pub vkCmdDrawMeshTasksIndirectEXT: Option<PFN_vkCmdDrawMeshTasksIndirectEXT>,
-    #[cfg(feature = "vk_ext_mesh_shader")]
+    #[cfg(all(
+        feature = "vk_ext_mesh_shader",
+        any(
+            feature = "core_1_2",
+            feature = "vk_amd_draw_indirect_count",
+            feature = "vk_khr_draw_indirect_count"
+        )
+    ))]
     pub vkCmdDrawMeshTasksIndirectCountEXT: Option<PFN_vkCmdDrawMeshTasksIndirectCountEXT>,
     #[cfg(feature = "vk_nv_ray_tracing")]
     pub vkCompileDeferredNV: Option<PFN_vkCompileDeferredNV>,
@@ -3722,7 +3763,10 @@ pub struct CmdsDevice {
     pub vkCreateRayTracingPipelinesKHR: Option<PFN_vkCreateRayTracingPipelinesKHR>,
     #[cfg(feature = "vk_khr_ray_tracing_pipeline")]
     pub vkCmdTraceRaysIndirectKHR: Option<PFN_vkCmdTraceRaysIndirectKHR>,
-    #[cfg(feature = "vk_khr_ray_tracing_maintenance1")]
+    #[cfg(all(
+        feature = "vk_khr_ray_tracing_maintenance1",
+        feature = "vk_khr_ray_tracing_pipeline"
+    ))]
     pub vkCmdTraceRaysIndirect2KHR: Option<PFN_vkCmdTraceRaysIndirect2KHR>,
     #[cfg(feature = "vk_nv_cluster_acceleration_structure")]
     pub vkGetClusterAccelerationStructureBuildSizesNV:
@@ -3746,7 +3790,10 @@ pub struct CmdsDevice {
     #[cfg(feature = "vk_nvx_image_view_handle")]
     pub vkGetDeviceCombinedImageSamplerIndexNVX:
         Option<PFN_vkGetDeviceCombinedImageSamplerIndexNVX>,
-    #[cfg(feature = "vk_ext_full_screen_exclusive")]
+    #[cfg(all(
+        feature = "vk_ext_full_screen_exclusive",
+        any(feature = "core_1_1", feature = "vk_khr_device_group")
+    ))]
     pub vkGetDeviceGroupSurfacePresentModes2EXT:
         Option<PFN_vkGetDeviceGroupSurfacePresentModes2EXT>,
     #[cfg(feature = "vk_ext_full_screen_exclusive")]
@@ -3957,8 +4004,11 @@ pub struct CmdsDevice {
     ))]
     pub vkCmdSetPrimitiveRestartEnableEXT: Option<PFN_vkCmdSetPrimitiveRestartEnableEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        feature = "vk_ext_shader_object",
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            any(feature = "core_1_1", feature = "vk_khr_maintenance2")
+        )
     ))]
     pub vkCmdSetTessellationDomainOriginEXT: Option<PFN_vkCmdSetTessellationDomainOriginEXT>,
     #[cfg(any(
@@ -4012,106 +4062,227 @@ pub struct CmdsDevice {
     ))]
     pub vkCmdSetColorWriteMaskEXT: Option<PFN_vkCmdSetColorWriteMaskEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_ext_transform_feedback"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_ext_transform_feedback"
+        )
     ))]
     pub vkCmdSetRasterizationStreamEXT: Option<PFN_vkCmdSetRasterizationStreamEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub vkCmdSetConservativeRasterizationModeEXT:
         Option<PFN_vkCmdSetConservativeRasterizationModeEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub vkCmdSetExtraPrimitiveOverestimationSizeEXT:
         Option<PFN_vkCmdSetExtraPrimitiveOverestimationSizeEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_depth_clip_enable",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(feature = "vk_ext_depth_clip_enable", feature = "vk_ext_shader_object")
     ))]
     pub vkCmdSetDepthClipEnableEXT: Option<PFN_vkCmdSetDepthClipEnableEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_ext_sample_locations"
+        ),
+        all(feature = "vk_ext_sample_locations", feature = "vk_ext_shader_object")
     ))]
     pub vkCmdSetSampleLocationsEnableEXT: Option<PFN_vkCmdSetSampleLocationsEnableEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_blend_operation_advanced",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_blend_operation_advanced",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub vkCmdSetColorBlendAdvancedEXT: Option<PFN_vkCmdSetColorBlendAdvancedEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_ext_provoking_vertex"
+        ),
+        all(feature = "vk_ext_provoking_vertex", feature = "vk_ext_shader_object")
     ))]
     pub vkCmdSetProvokingVertexModeEXT: Option<PFN_vkCmdSetProvokingVertexModeEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        )
     ))]
     pub vkCmdSetLineRasterizationModeEXT: Option<PFN_vkCmdSetLineRasterizationModeEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        )
     ))]
     pub vkCmdSetLineStippleEnableEXT: Option<PFN_vkCmdSetLineStippleEnableEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_depth_clip_control",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_depth_clip_control",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub vkCmdSetDepthClipNegativeOneToOneEXT: Option<PFN_vkCmdSetDepthClipNegativeOneToOneEXT>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_clip_space_w_scaling"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_clip_space_w_scaling"
+        )
     ))]
     pub vkCmdSetViewportWScalingEnableNV: Option<PFN_vkCmdSetViewportWScalingEnableNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_viewport_swizzle"
+        ),
+        all(feature = "vk_ext_shader_object", feature = "vk_nv_viewport_swizzle")
     ))]
     pub vkCmdSetViewportSwizzleNV: Option<PFN_vkCmdSetViewportSwizzleNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_fragment_coverage_to_color"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_fragment_coverage_to_color"
+        )
     ))]
     pub vkCmdSetCoverageToColorEnableNV: Option<PFN_vkCmdSetCoverageToColorEnableNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_fragment_coverage_to_color"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_fragment_coverage_to_color"
+        )
     ))]
     pub vkCmdSetCoverageToColorLocationNV: Option<PFN_vkCmdSetCoverageToColorLocationNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        )
     ))]
     pub vkCmdSetCoverageModulationModeNV: Option<PFN_vkCmdSetCoverageModulationModeNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        )
     ))]
     pub vkCmdSetCoverageModulationTableEnableNV:
         Option<PFN_vkCmdSetCoverageModulationTableEnableNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        )
     ))]
     pub vkCmdSetCoverageModulationTableNV: Option<PFN_vkCmdSetCoverageModulationTableNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_shading_rate_image"
+        ),
+        all(feature = "vk_ext_shader_object", feature = "vk_nv_shading_rate_image")
     ))]
     pub vkCmdSetShadingRateImageEnableNV: Option<PFN_vkCmdSetShadingRateImageEnableNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_coverage_reduction_mode"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_coverage_reduction_mode"
+        )
     ))]
     pub vkCmdSetCoverageReductionModeNV: Option<PFN_vkCmdSetCoverageReductionModeNV>,
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_representative_fragment_test"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_representative_fragment_test"
+        )
     ))]
     pub vkCmdSetRepresentativeFragmentTestEnableNV:
         Option<PFN_vkCmdSetRepresentativeFragmentTestEnableNV>,
@@ -4163,8 +4334,8 @@ pub struct CmdsDevice {
     pub vkGetAccelerationStructureBuildSizesKHR:
         Option<PFN_vkGetAccelerationStructureBuildSizesKHR>,
     #[cfg(any(
-        feature = "vk_ext_vertex_input_dynamic_state",
-        feature = "vk_ext_shader_object"
+        feature = "vk_ext_shader_object",
+        feature = "vk_ext_vertex_input_dynamic_state"
     ))]
     pub vkCmdSetVertexInputEXT: Option<PFN_vkCmdSetVertexInputEXT>,
     #[cfg(feature = "vk_ext_color_write_enable")]
@@ -4193,9 +4364,15 @@ pub struct CmdsDevice {
     pub vkCmdWriteTimestamp2: Option<PFN_vkCmdWriteTimestamp2>,
     #[cfg(feature = "vk_khr_synchronization2")]
     pub vkCmdWriteTimestamp2KHR: Option<PFN_vkCmdWriteTimestamp2KHR>,
-    #[cfg(feature = "vk_amd_buffer_marker")]
+    #[cfg(all(
+        feature = "vk_amd_buffer_marker",
+        any(feature = "core_1_3", feature = "vk_khr_synchronization2")
+    ))]
     pub vkCmdWriteBufferMarker2AMD: Option<PFN_vkCmdWriteBufferMarker2AMD>,
-    #[cfg(feature = "vk_nv_device_diagnostic_checkpoints")]
+    #[cfg(all(
+        feature = "vk_nv_device_diagnostic_checkpoints",
+        any(feature = "core_1_3", feature = "vk_khr_synchronization2")
+    ))]
     pub vkGetQueueCheckpointData2NV: Option<PFN_vkGetQueueCheckpointData2NV>,
     #[cfg(feature = "core_1_4")]
     pub vkCopyMemoryToImage: Option<PFN_vkCopyMemoryToImage>,
@@ -4289,7 +4466,13 @@ pub struct CmdsDevice {
     #[cfg(feature = "vk_ext_descriptor_buffer")]
     pub vkGetSamplerOpaqueCaptureDescriptorDataEXT:
         Option<PFN_vkGetSamplerOpaqueCaptureDescriptorDataEXT>,
-    #[cfg(feature = "vk_ext_descriptor_buffer")]
+    #[cfg(all(
+        feature = "vk_ext_descriptor_buffer",
+        any(
+            feature = "vk_khr_acceleration_structure",
+            feature = "vk_nv_ray_tracing"
+        )
+    ))]
     pub vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT:
         Option<PFN_vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT>,
     #[cfg(feature = "vk_ext_pageable_device_local_memory")]
@@ -4459,6 +4642,30 @@ pub struct CmdsDevice {
     pub vkCmdDispatchGraphIndirectAMDX: Option<PFN_vkCmdDispatchGraphIndirectAMDX>,
     #[cfg(feature = "vk_amdx_shader_enqueue")]
     pub vkCmdDispatchGraphIndirectCountAMDX: Option<PFN_vkCmdDispatchGraphIndirectCountAMDX>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkCreateGpaSessionAMD: Option<PFN_vkCreateGpaSessionAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkDestroyGpaSessionAMD: Option<PFN_vkDestroyGpaSessionAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkSetGpaDeviceClockModeAMD: Option<PFN_vkSetGpaDeviceClockModeAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkGetGpaDeviceClockInfoAMD: Option<PFN_vkGetGpaDeviceClockInfoAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkCmdBeginGpaSessionAMD: Option<PFN_vkCmdBeginGpaSessionAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkCmdEndGpaSessionAMD: Option<PFN_vkCmdEndGpaSessionAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkCmdBeginGpaSampleAMD: Option<PFN_vkCmdBeginGpaSampleAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkCmdEndGpaSampleAMD: Option<PFN_vkCmdEndGpaSampleAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkGetGpaSessionStatusAMD: Option<PFN_vkGetGpaSessionStatusAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkGetGpaSessionResultsAMD: Option<PFN_vkGetGpaSessionResultsAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkResetGpaSessionAMD: Option<PFN_vkResetGpaSessionAMD>,
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub vkCmdCopyGpaSessionResultsAMD: Option<PFN_vkCmdCopyGpaSessionResultsAMD>,
     #[cfg(feature = "core_1_4")]
     pub vkCmdBindDescriptorSets2: Option<PFN_vkCmdBindDescriptorSets2>,
     #[cfg(feature = "vk_khr_maintenance6")]
@@ -4469,15 +4676,15 @@ pub struct CmdsDevice {
     pub vkCmdPushConstants2KHR: Option<PFN_vkCmdPushConstants2KHR>,
     #[cfg(feature = "core_1_4")]
     pub vkCmdPushDescriptorSet2: Option<PFN_vkCmdPushDescriptorSet2>,
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_khr_maintenance6", feature = "vk_khr_push_descriptor"))]
     pub vkCmdPushDescriptorSet2KHR: Option<PFN_vkCmdPushDescriptorSet2KHR>,
     #[cfg(feature = "core_1_4")]
     pub vkCmdPushDescriptorSetWithTemplate2: Option<PFN_vkCmdPushDescriptorSetWithTemplate2>,
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_khr_maintenance6", feature = "vk_khr_push_descriptor"))]
     pub vkCmdPushDescriptorSetWithTemplate2KHR: Option<PFN_vkCmdPushDescriptorSetWithTemplate2KHR>,
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_ext_descriptor_buffer", feature = "vk_khr_maintenance6"))]
     pub vkCmdSetDescriptorBufferOffsets2EXT: Option<PFN_vkCmdSetDescriptorBufferOffsets2EXT>,
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_ext_descriptor_buffer", feature = "vk_khr_maintenance6"))]
     pub vkCmdBindDescriptorBufferEmbeddedSamplers2EXT:
         Option<PFN_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT>,
     #[cfg(feature = "vk_nv_low_latency2")]
@@ -4490,6 +4697,20 @@ pub struct CmdsDevice {
     pub vkGetLatencyTimingsNV: Option<PFN_vkGetLatencyTimingsNV>,
     #[cfg(feature = "vk_nv_low_latency2")]
     pub vkQueueNotifyOutOfBandNV: Option<PFN_vkQueueNotifyOutOfBandNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkSetLatencySleepModeLegacyNV: Option<PFN_vkSetLatencySleepModeLegacyNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkLatencySleepLegacyNV: Option<PFN_vkLatencySleepLegacyNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkSetLatencyMarkerLegacyNV: Option<PFN_vkSetLatencyMarkerLegacyNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkGetLatencyTimingsLegacyNV: Option<PFN_vkGetLatencyTimingsLegacyNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkQueueNotifyOutOfBandLegacyNV: Option<PFN_vkQueueNotifyOutOfBandLegacyNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkGetSleepStatusLegacyNV: Option<PFN_vkGetSleepStatusLegacyNV>,
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub vkShutdownLatencyDeviceLegacyNV: Option<PFN_vkShutdownLatencyDeviceLegacyNV>,
     #[cfg(feature = "core_1_4")]
     pub vkCmdSetRenderingAttachmentLocations: Option<PFN_vkCmdSetRenderingAttachmentLocations>,
     #[cfg(feature = "vk_khr_dynamic_rendering_local_read")]
@@ -4501,10 +4722,7 @@ pub struct CmdsDevice {
     #[cfg(feature = "vk_khr_dynamic_rendering_local_read")]
     pub vkCmdSetRenderingInputAttachmentIndicesKHR:
         Option<PFN_vkCmdSetRenderingInputAttachmentIndicesKHR>,
-    #[cfg(any(
-        feature = "vk_ext_shader_object",
-        feature = "vk_ext_depth_clamp_control"
-    ))]
+    #[cfg(feature = "vk_ext_depth_clamp_control")]
     pub vkCmdSetDepthClampRangeEXT: Option<PFN_vkCmdSetDepthClampRangeEXT>,
     #[cfg(feature = "vk_ext_external_memory_metal")]
     pub vkGetMemoryMetalHandleEXT: Option<PFN_vkGetMemoryMetalHandleEXT>,
@@ -4554,10 +4772,10 @@ pub struct CmdsDevice {
     pub vkGetDeviceTensorMemoryRequirementsARM: Option<PFN_vkGetDeviceTensorMemoryRequirementsARM>,
     #[cfg(feature = "vk_arm_tensors")]
     pub vkCmdCopyTensorARM: Option<PFN_vkCmdCopyTensorARM>,
-    #[cfg(feature = "vk_arm_tensors")]
+    #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_buffer"))]
     pub vkGetTensorOpaqueCaptureDescriptorDataARM:
         Option<PFN_vkGetTensorOpaqueCaptureDescriptorDataARM>,
-    #[cfg(feature = "vk_arm_tensors")]
+    #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_buffer"))]
     pub vkGetTensorViewOpaqueCaptureDescriptorDataARM:
         Option<PFN_vkGetTensorViewOpaqueCaptureDescriptorDataARM>,
     #[cfg(feature = "vk_arm_data_graph")]
@@ -4600,13 +4818,19 @@ pub struct CmdsDevice {
     pub vkCmdBindResourceHeapEXT: Option<PFN_vkCmdBindResourceHeapEXT>,
     #[cfg(feature = "vk_ext_descriptor_heap")]
     pub vkCmdPushDataEXT: Option<PFN_vkCmdPushDataEXT>,
-    #[cfg(feature = "vk_ext_descriptor_heap")]
+    #[cfg(all(
+        feature = "vk_ext_custom_border_color",
+        feature = "vk_ext_descriptor_heap"
+    ))]
     pub vkRegisterCustomBorderColorEXT: Option<PFN_vkRegisterCustomBorderColorEXT>,
-    #[cfg(feature = "vk_ext_descriptor_heap")]
+    #[cfg(all(
+        feature = "vk_ext_custom_border_color",
+        feature = "vk_ext_descriptor_heap"
+    ))]
     pub vkUnregisterCustomBorderColorEXT: Option<PFN_vkUnregisterCustomBorderColorEXT>,
     #[cfg(feature = "vk_ext_descriptor_heap")]
     pub vkGetImageOpaqueCaptureDataEXT: Option<PFN_vkGetImageOpaqueCaptureDataEXT>,
-    #[cfg(feature = "vk_ext_descriptor_heap")]
+    #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_heap"))]
     pub vkGetTensorOpaqueCaptureDataARM: Option<PFN_vkGetTensorOpaqueCaptureDataARM>,
     #[cfg(feature = "vk_khr_device_address_commands")]
     pub vkCmdCopyMemoryKHR: Option<PFN_vkCmdCopyMemoryKHR>,
@@ -4620,17 +4844,35 @@ pub struct CmdsDevice {
     pub vkCmdFillMemoryKHR: Option<PFN_vkCmdFillMemoryKHR>,
     #[cfg(feature = "vk_khr_device_address_commands")]
     pub vkCmdCopyQueryPoolResultsToMemoryKHR: Option<PFN_vkCmdCopyQueryPoolResultsToMemoryKHR>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_conditional_rendering",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdBeginConditionalRendering2EXT: Option<PFN_vkCmdBeginConditionalRendering2EXT>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdBindTransformFeedbackBuffers2EXT: Option<PFN_vkCmdBindTransformFeedbackBuffers2EXT>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdBeginTransformFeedback2EXT: Option<PFN_vkCmdBeginTransformFeedback2EXT>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdEndTransformFeedback2EXT: Option<PFN_vkCmdEndTransformFeedback2EXT>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdDrawIndirectByteCount2EXT: Option<PFN_vkCmdDrawIndirectByteCount2EXT>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_amd_buffer_marker",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdWriteMarkerToMemoryAMD: Option<PFN_vkCmdWriteMarkerToMemoryAMD>,
     #[cfg(feature = "vk_khr_device_address_commands")]
     pub vkCmdBindIndexBuffer3KHR: Option<PFN_vkCmdBindIndexBuffer3KHR>,
@@ -4640,17 +4882,33 @@ pub struct CmdsDevice {
     pub vkCmdDrawIndirect2KHR: Option<PFN_vkCmdDrawIndirect2KHR>,
     #[cfg(feature = "vk_khr_device_address_commands")]
     pub vkCmdDrawIndexedIndirect2KHR: Option<PFN_vkCmdDrawIndexedIndirect2KHR>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_khr_device_address_commands",
+        any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+    ))]
     pub vkCmdDrawIndirectCount2KHR: Option<PFN_vkCmdDrawIndirectCount2KHR>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_khr_device_address_commands",
+        any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+    ))]
     pub vkCmdDrawIndexedIndirectCount2KHR: Option<PFN_vkCmdDrawIndexedIndirectCount2KHR>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_mesh_shader",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCmdDrawMeshTasksIndirect2EXT: Option<PFN_vkCmdDrawMeshTasksIndirect2EXT>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_mesh_shader",
+        feature = "vk_khr_device_address_commands",
+        any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+    ))]
     pub vkCmdDrawMeshTasksIndirectCount2EXT: Option<PFN_vkCmdDrawMeshTasksIndirectCount2EXT>,
     #[cfg(feature = "vk_khr_device_address_commands")]
     pub vkCmdDispatchIndirect2KHR: Option<PFN_vkCmdDispatchIndirect2KHR>,
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_khr_acceleration_structure",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub vkCreateAccelerationStructure2KHR: Option<PFN_vkCreateAccelerationStructure2KHR>,
     #[cfg(feature = "vk_arm_scheduling_controls")]
     pub vkCmdSetDispatchParametersARM: Option<PFN_vkCmdSetDispatchParametersARM>,
@@ -5279,7 +5537,10 @@ impl CmdsDevice {
                     c"vkCmdEndConditionalRenderingEXT",
                 )
             },
-            #[cfg(feature = "vk_ext_custom_resolve")]
+            #[cfg(all(
+                feature = "vk_ext_custom_resolve",
+                any(feature = "core_1_3", feature = "vk_khr_dynamic_rendering")
+            ))]
             vkCmdBeginCustomResolveEXT: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdBeginCustomResolveEXT")
             },
@@ -5659,7 +5920,10 @@ impl CmdsDevice {
             vkCmdSetDeviceMaskKHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdSetDeviceMaskKHR")
             },
-            #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+            #[cfg(any(
+                all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+                all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+            ))]
             vkGetDeviceGroupPresentCapabilitiesKHR: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -5667,7 +5931,10 @@ impl CmdsDevice {
                     c"vkGetDeviceGroupPresentCapabilitiesKHR",
                 )
             },
-            #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+            #[cfg(any(
+                all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+                all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+            ))]
             vkGetDeviceGroupSurfacePresentModesKHR: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -5675,7 +5942,10 @@ impl CmdsDevice {
                     c"vkGetDeviceGroupSurfacePresentModesKHR",
                 )
             },
-            #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+            #[cfg(any(
+                all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+                all(feature = "vk_khr_device_group", feature = "vk_khr_swapchain")
+            ))]
             vkAcquireNextImage2KHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkAcquireNextImage2KHR")
             },
@@ -5744,8 +6014,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_khr_push_descriptor",
-                feature = "vk_khr_descriptor_update_template"
+                all(
+                    feature = "vk_khr_descriptor_update_template",
+                    feature = "vk_khr_push_descriptor"
+                ),
+                all(
+                    feature = "vk_khr_push_descriptor",
+                    any(feature = "core_1_1", feature = "vk_khr_descriptor_update_template")
+                )
             ))]
             vkCmdPushDescriptorSetWithTemplateKHR: unsafe {
                 load_device_command(
@@ -6262,7 +6538,14 @@ impl CmdsDevice {
                     c"vkCmdDrawMeshTasksIndirectNV",
                 )
             },
-            #[cfg(feature = "vk_nv_mesh_shader")]
+            #[cfg(all(
+                feature = "vk_nv_mesh_shader",
+                any(
+                    feature = "core_1_2",
+                    feature = "vk_amd_draw_indirect_count",
+                    feature = "vk_khr_draw_indirect_count"
+                )
+            ))]
             vkCmdDrawMeshTasksIndirectCountNV: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -6282,7 +6565,14 @@ impl CmdsDevice {
                     c"vkCmdDrawMeshTasksIndirectEXT",
                 )
             },
-            #[cfg(feature = "vk_ext_mesh_shader")]
+            #[cfg(all(
+                feature = "vk_ext_mesh_shader",
+                any(
+                    feature = "core_1_2",
+                    feature = "vk_amd_draw_indirect_count",
+                    feature = "vk_khr_draw_indirect_count"
+                )
+            ))]
             vkCmdDrawMeshTasksIndirectCountEXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -6490,7 +6780,10 @@ impl CmdsDevice {
             vkCmdTraceRaysIndirectKHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdTraceRaysIndirectKHR")
             },
-            #[cfg(feature = "vk_khr_ray_tracing_maintenance1")]
+            #[cfg(all(
+                feature = "vk_khr_ray_tracing_maintenance1",
+                feature = "vk_khr_ray_tracing_pipeline"
+            ))]
             vkCmdTraceRaysIndirect2KHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdTraceRaysIndirect2KHR")
             },
@@ -6554,7 +6847,10 @@ impl CmdsDevice {
                     c"vkGetDeviceCombinedImageSamplerIndexNVX",
                 )
             },
-            #[cfg(feature = "vk_ext_full_screen_exclusive")]
+            #[cfg(all(
+                feature = "vk_ext_full_screen_exclusive",
+                any(feature = "core_1_1", feature = "vk_khr_device_group")
+            ))]
             vkGetDeviceGroupSurfacePresentModes2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -7070,8 +7366,11 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                feature = "vk_ext_shader_object",
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    any(feature = "core_1_1", feature = "vk_khr_maintenance2")
+                )
             ))]
             vkCmdSetTessellationDomainOriginEXT: unsafe {
                 load_device_command(
@@ -7163,8 +7462,14 @@ impl CmdsDevice {
                 load_device_command(get_device_proc_addr, device, c"vkCmdSetColorWriteMaskEXT")
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_ext_transform_feedback"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_ext_transform_feedback"
+                )
             ))]
             vkCmdSetRasterizationStreamEXT: unsafe {
                 load_device_command(
@@ -7174,8 +7479,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_conservative_rasterization",
+                    feature = "vk_ext_extended_dynamic_state3"
+                ),
+                all(
+                    feature = "vk_ext_conservative_rasterization",
+                    feature = "vk_ext_shader_object"
+                )
             ))]
             vkCmdSetConservativeRasterizationModeEXT: unsafe {
                 load_device_command(
@@ -7185,8 +7496,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_conservative_rasterization",
+                    feature = "vk_ext_extended_dynamic_state3"
+                ),
+                all(
+                    feature = "vk_ext_conservative_rasterization",
+                    feature = "vk_ext_shader_object"
+                )
             ))]
             vkCmdSetExtraPrimitiveOverestimationSizeEXT: unsafe {
                 load_device_command(
@@ -7196,15 +7513,21 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_depth_clip_enable",
+                    feature = "vk_ext_extended_dynamic_state3"
+                ),
+                all(feature = "vk_ext_depth_clip_enable", feature = "vk_ext_shader_object")
             ))]
             vkCmdSetDepthClipEnableEXT: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdSetDepthClipEnableEXT")
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_ext_sample_locations"
+                ),
+                all(feature = "vk_ext_sample_locations", feature = "vk_ext_shader_object")
             ))]
             vkCmdSetSampleLocationsEnableEXT: unsafe {
                 load_device_command(
@@ -7214,8 +7537,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_blend_operation_advanced",
+                    feature = "vk_ext_extended_dynamic_state3"
+                ),
+                all(
+                    feature = "vk_ext_blend_operation_advanced",
+                    feature = "vk_ext_shader_object"
+                )
             ))]
             vkCmdSetColorBlendAdvancedEXT: unsafe {
                 load_device_command(
@@ -7225,8 +7554,11 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_ext_provoking_vertex"
+                ),
+                all(feature = "vk_ext_provoking_vertex", feature = "vk_ext_shader_object")
             ))]
             vkCmdSetProvokingVertexModeEXT: unsafe {
                 load_device_command(
@@ -7236,8 +7568,22 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    any(
+                        feature = "core_1_4",
+                        feature = "vk_ext_line_rasterization",
+                        feature = "vk_khr_line_rasterization"
+                    )
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    any(
+                        feature = "core_1_4",
+                        feature = "vk_ext_line_rasterization",
+                        feature = "vk_khr_line_rasterization"
+                    )
+                )
             ))]
             vkCmdSetLineRasterizationModeEXT: unsafe {
                 load_device_command(
@@ -7247,8 +7593,22 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    any(
+                        feature = "core_1_4",
+                        feature = "vk_ext_line_rasterization",
+                        feature = "vk_khr_line_rasterization"
+                    )
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    any(
+                        feature = "core_1_4",
+                        feature = "vk_ext_line_rasterization",
+                        feature = "vk_khr_line_rasterization"
+                    )
+                )
             ))]
             vkCmdSetLineStippleEnableEXT: unsafe {
                 load_device_command(
@@ -7258,8 +7618,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_depth_clip_control",
+                    feature = "vk_ext_extended_dynamic_state3"
+                ),
+                all(
+                    feature = "vk_ext_depth_clip_control",
+                    feature = "vk_ext_shader_object"
+                )
             ))]
             vkCmdSetDepthClipNegativeOneToOneEXT: unsafe {
                 load_device_command(
@@ -7269,8 +7635,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_clip_space_w_scaling"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_clip_space_w_scaling"
+                )
             ))]
             vkCmdSetViewportWScalingEnableNV: unsafe {
                 load_device_command(
@@ -7280,15 +7652,24 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_viewport_swizzle"
+                ),
+                all(feature = "vk_ext_shader_object", feature = "vk_nv_viewport_swizzle")
             ))]
             vkCmdSetViewportSwizzleNV: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdSetViewportSwizzleNV")
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_fragment_coverage_to_color"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_fragment_coverage_to_color"
+                )
             ))]
             vkCmdSetCoverageToColorEnableNV: unsafe {
                 load_device_command(
@@ -7298,8 +7679,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_fragment_coverage_to_color"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_fragment_coverage_to_color"
+                )
             ))]
             vkCmdSetCoverageToColorLocationNV: unsafe {
                 load_device_command(
@@ -7309,8 +7696,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_framebuffer_mixed_samples"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_framebuffer_mixed_samples"
+                )
             ))]
             vkCmdSetCoverageModulationModeNV: unsafe {
                 load_device_command(
@@ -7320,8 +7713,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_framebuffer_mixed_samples"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_framebuffer_mixed_samples"
+                )
             ))]
             vkCmdSetCoverageModulationTableEnableNV: unsafe {
                 load_device_command(
@@ -7331,8 +7730,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_framebuffer_mixed_samples"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_framebuffer_mixed_samples"
+                )
             ))]
             vkCmdSetCoverageModulationTableNV: unsafe {
                 load_device_command(
@@ -7342,8 +7747,11 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_shading_rate_image"
+                ),
+                all(feature = "vk_ext_shader_object", feature = "vk_nv_shading_rate_image")
             ))]
             vkCmdSetShadingRateImageEnableNV: unsafe {
                 load_device_command(
@@ -7353,8 +7761,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_coverage_reduction_mode"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_coverage_reduction_mode"
+                )
             ))]
             vkCmdSetCoverageReductionModeNV: unsafe {
                 load_device_command(
@@ -7364,8 +7778,14 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_extended_dynamic_state3",
-                feature = "vk_ext_shader_object"
+                all(
+                    feature = "vk_ext_extended_dynamic_state3",
+                    feature = "vk_nv_representative_fragment_test"
+                ),
+                all(
+                    feature = "vk_ext_shader_object",
+                    feature = "vk_nv_representative_fragment_test"
+                )
             ))]
             vkCmdSetRepresentativeFragmentTestEnableNV: unsafe {
                 load_device_command(
@@ -7479,8 +7899,8 @@ impl CmdsDevice {
                 )
             },
             #[cfg(any(
-                feature = "vk_ext_vertex_input_dynamic_state",
-                feature = "vk_ext_shader_object"
+                feature = "vk_ext_shader_object",
+                feature = "vk_ext_vertex_input_dynamic_state"
             ))]
             vkCmdSetVertexInputEXT: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdSetVertexInputEXT")
@@ -7537,11 +7957,17 @@ impl CmdsDevice {
             vkCmdWriteTimestamp2KHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdWriteTimestamp2KHR")
             },
-            #[cfg(feature = "vk_amd_buffer_marker")]
+            #[cfg(all(
+                feature = "vk_amd_buffer_marker",
+                any(feature = "core_1_3", feature = "vk_khr_synchronization2")
+            ))]
             vkCmdWriteBufferMarker2AMD: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdWriteBufferMarker2AMD")
             },
-            #[cfg(feature = "vk_nv_device_diagnostic_checkpoints")]
+            #[cfg(all(
+                feature = "vk_nv_device_diagnostic_checkpoints",
+                any(feature = "core_1_3", feature = "vk_khr_synchronization2")
+            ))]
             vkGetQueueCheckpointData2NV: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkGetQueueCheckpointData2NV")
             },
@@ -7785,7 +8211,13 @@ impl CmdsDevice {
                     c"vkGetSamplerOpaqueCaptureDescriptorDataEXT",
                 )
             },
-            #[cfg(feature = "vk_ext_descriptor_buffer")]
+            #[cfg(all(
+                feature = "vk_ext_descriptor_buffer",
+                any(
+                    feature = "vk_khr_acceleration_structure",
+                    feature = "vk_nv_ray_tracing"
+                )
+            ))]
             vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8256,6 +8688,58 @@ impl CmdsDevice {
                     c"vkCmdDispatchGraphIndirectCountAMDX",
                 )
             },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkCreateGpaSessionAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkCreateGpaSessionAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkDestroyGpaSessionAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkDestroyGpaSessionAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkSetGpaDeviceClockModeAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkSetGpaDeviceClockModeAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkGetGpaDeviceClockInfoAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkGetGpaDeviceClockInfoAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkCmdBeginGpaSessionAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkCmdBeginGpaSessionAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkCmdEndGpaSessionAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkCmdEndGpaSessionAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkCmdBeginGpaSampleAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkCmdBeginGpaSampleAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkCmdEndGpaSampleAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkCmdEndGpaSampleAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkGetGpaSessionStatusAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkGetGpaSessionStatusAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkGetGpaSessionResultsAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkGetGpaSessionResultsAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkResetGpaSessionAMD: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkResetGpaSessionAMD")
+            },
+            #[cfg(feature = "vk_amd_gpa_interface")]
+            vkCmdCopyGpaSessionResultsAMD: unsafe {
+                load_device_command(
+                    get_device_proc_addr,
+                    device,
+                    c"vkCmdCopyGpaSessionResultsAMD",
+                )
+            },
             #[cfg(feature = "core_1_4")]
             vkCmdBindDescriptorSets2: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdBindDescriptorSets2")
@@ -8276,7 +8760,7 @@ impl CmdsDevice {
             vkCmdPushDescriptorSet2: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdPushDescriptorSet2")
             },
-            #[cfg(feature = "vk_khr_maintenance6")]
+            #[cfg(all(feature = "vk_khr_maintenance6", feature = "vk_khr_push_descriptor"))]
             vkCmdPushDescriptorSet2KHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdPushDescriptorSet2KHR")
             },
@@ -8288,7 +8772,7 @@ impl CmdsDevice {
                     c"vkCmdPushDescriptorSetWithTemplate2",
                 )
             },
-            #[cfg(feature = "vk_khr_maintenance6")]
+            #[cfg(all(feature = "vk_khr_maintenance6", feature = "vk_khr_push_descriptor"))]
             vkCmdPushDescriptorSetWithTemplate2KHR: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8296,7 +8780,7 @@ impl CmdsDevice {
                     c"vkCmdPushDescriptorSetWithTemplate2KHR",
                 )
             },
-            #[cfg(feature = "vk_khr_maintenance6")]
+            #[cfg(all(feature = "vk_ext_descriptor_buffer", feature = "vk_khr_maintenance6"))]
             vkCmdSetDescriptorBufferOffsets2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8304,7 +8788,7 @@ impl CmdsDevice {
                     c"vkCmdSetDescriptorBufferOffsets2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_maintenance6")]
+            #[cfg(all(feature = "vk_ext_descriptor_buffer", feature = "vk_khr_maintenance6"))]
             vkCmdBindDescriptorBufferEmbeddedSamplers2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8331,6 +8815,46 @@ impl CmdsDevice {
             #[cfg(feature = "vk_nv_low_latency2")]
             vkQueueNotifyOutOfBandNV: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkQueueNotifyOutOfBandNV")
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkSetLatencySleepModeLegacyNV: unsafe {
+                load_device_command(
+                    get_device_proc_addr,
+                    device,
+                    c"vkSetLatencySleepModeLegacyNV",
+                )
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkLatencySleepLegacyNV: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkLatencySleepLegacyNV")
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkSetLatencyMarkerLegacyNV: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkSetLatencyMarkerLegacyNV")
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkGetLatencyTimingsLegacyNV: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkGetLatencyTimingsLegacyNV")
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkQueueNotifyOutOfBandLegacyNV: unsafe {
+                load_device_command(
+                    get_device_proc_addr,
+                    device,
+                    c"vkQueueNotifyOutOfBandLegacyNV",
+                )
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkGetSleepStatusLegacyNV: unsafe {
+                load_device_command(get_device_proc_addr, device, c"vkGetSleepStatusLegacyNV")
+            },
+            #[cfg(feature = "vk_nv_low_latency")]
+            vkShutdownLatencyDeviceLegacyNV: unsafe {
+                load_device_command(
+                    get_device_proc_addr,
+                    device,
+                    c"vkShutdownLatencyDeviceLegacyNV",
+                )
             },
             #[cfg(feature = "core_1_4")]
             vkCmdSetRenderingAttachmentLocations: unsafe {
@@ -8364,10 +8888,7 @@ impl CmdsDevice {
                     c"vkCmdSetRenderingInputAttachmentIndicesKHR",
                 )
             },
-            #[cfg(any(
-                feature = "vk_ext_shader_object",
-                feature = "vk_ext_depth_clamp_control"
-            ))]
+            #[cfg(feature = "vk_ext_depth_clamp_control")]
             vkCmdSetDepthClampRangeEXT: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdSetDepthClampRangeEXT")
             },
@@ -8531,7 +9052,7 @@ impl CmdsDevice {
             vkCmdCopyTensorARM: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdCopyTensorARM")
             },
-            #[cfg(feature = "vk_arm_tensors")]
+            #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_buffer"))]
             vkGetTensorOpaqueCaptureDescriptorDataARM: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8539,7 +9060,7 @@ impl CmdsDevice {
                     c"vkGetTensorOpaqueCaptureDescriptorDataARM",
                 )
             },
-            #[cfg(feature = "vk_arm_tensors")]
+            #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_buffer"))]
             vkGetTensorViewOpaqueCaptureDescriptorDataARM: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8667,7 +9188,10 @@ impl CmdsDevice {
             vkCmdPushDataEXT: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdPushDataEXT")
             },
-            #[cfg(feature = "vk_ext_descriptor_heap")]
+            #[cfg(all(
+                feature = "vk_ext_custom_border_color",
+                feature = "vk_ext_descriptor_heap"
+            ))]
             vkRegisterCustomBorderColorEXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8675,7 +9199,10 @@ impl CmdsDevice {
                     c"vkRegisterCustomBorderColorEXT",
                 )
             },
-            #[cfg(feature = "vk_ext_descriptor_heap")]
+            #[cfg(all(
+                feature = "vk_ext_custom_border_color",
+                feature = "vk_ext_descriptor_heap"
+            ))]
             vkUnregisterCustomBorderColorEXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8691,7 +9218,7 @@ impl CmdsDevice {
                     c"vkGetImageOpaqueCaptureDataEXT",
                 )
             },
-            #[cfg(feature = "vk_ext_descriptor_heap")]
+            #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_heap"))]
             vkGetTensorOpaqueCaptureDataARM: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8727,7 +9254,10 @@ impl CmdsDevice {
                     c"vkCmdCopyQueryPoolResultsToMemoryKHR",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_conditional_rendering",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdBeginConditionalRendering2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8735,7 +9265,10 @@ impl CmdsDevice {
                     c"vkCmdBeginConditionalRendering2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_transform_feedback",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdBindTransformFeedbackBuffers2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8743,7 +9276,10 @@ impl CmdsDevice {
                     c"vkCmdBindTransformFeedbackBuffers2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_transform_feedback",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdBeginTransformFeedback2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8751,7 +9287,10 @@ impl CmdsDevice {
                     c"vkCmdBeginTransformFeedback2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_transform_feedback",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdEndTransformFeedback2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8759,7 +9298,10 @@ impl CmdsDevice {
                     c"vkCmdEndTransformFeedback2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_transform_feedback",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdDrawIndirectByteCount2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8767,7 +9309,10 @@ impl CmdsDevice {
                     c"vkCmdDrawIndirectByteCount2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_amd_buffer_marker",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdWriteMarkerToMemoryAMD: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdWriteMarkerToMemoryAMD")
             },
@@ -8791,11 +9336,17 @@ impl CmdsDevice {
                     c"vkCmdDrawIndexedIndirect2KHR",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_khr_device_address_commands",
+                any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+            ))]
             vkCmdDrawIndirectCount2KHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdDrawIndirectCount2KHR")
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_khr_device_address_commands",
+                any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+            ))]
             vkCmdDrawIndexedIndirectCount2KHR: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8803,7 +9354,10 @@ impl CmdsDevice {
                     c"vkCmdDrawIndexedIndirectCount2KHR",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_mesh_shader",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCmdDrawMeshTasksIndirect2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8811,7 +9365,11 @@ impl CmdsDevice {
                     c"vkCmdDrawMeshTasksIndirect2EXT",
                 )
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_ext_mesh_shader",
+                feature = "vk_khr_device_address_commands",
+                any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+            ))]
             vkCmdDrawMeshTasksIndirectCount2EXT: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -8823,7 +9381,10 @@ impl CmdsDevice {
             vkCmdDispatchIndirect2KHR: unsafe {
                 load_device_command(get_device_proc_addr, device, c"vkCmdDispatchIndirect2KHR")
             },
-            #[cfg(feature = "vk_khr_device_address_commands")]
+            #[cfg(all(
+                feature = "vk_khr_acceleration_structure",
+                feature = "vk_khr_device_address_commands"
+            ))]
             vkCreateAccelerationStructure2KHR: unsafe {
                 load_device_command(
                     get_device_proc_addr,
@@ -10478,7 +11039,10 @@ impl CmdsDevice {
     pub unsafe fn vkCmdEndConditionalRenderingEXT(&self, commandBuffer: VkCommandBuffer) -> () {
         unsafe { (self.vkCmdEndConditionalRenderingEXT.unwrap())(commandBuffer) }
     }
-    #[cfg(feature = "vk_ext_custom_resolve")]
+    #[cfg(all(
+        feature = "vk_ext_custom_resolve",
+        any(feature = "core_1_3", feature = "vk_khr_dynamic_rendering")
+    ))]
     pub unsafe fn vkCmdBeginCustomResolveEXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -11347,7 +11911,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdSetDeviceMaskKHR.unwrap())(commandBuffer, deviceMask) }
     }
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+    ))]
     pub unsafe fn vkGetDeviceGroupPresentCapabilitiesKHR(
         &self,
         device: VkDevice,
@@ -11360,7 +11927,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_surface")
+    ))]
     pub unsafe fn vkGetDeviceGroupSurfacePresentModesKHR(
         &self,
         device: VkDevice,
@@ -11369,7 +11939,10 @@ impl CmdsDevice {
     ) -> VkResult {
         unsafe { (self.vkGetDeviceGroupSurfacePresentModesKHR.unwrap())(device, surface, pModes) }
     }
-    #[cfg(any(feature = "vk_khr_swapchain", feature = "vk_khr_device_group"))]
+    #[cfg(any(
+        all(feature = "core_1_1", feature = "vk_khr_swapchain"),
+        all(feature = "vk_khr_device_group", feature = "vk_khr_swapchain")
+    ))]
     pub unsafe fn vkAcquireNextImage2KHR(
         &self,
         device: VkDevice,
@@ -11542,8 +12115,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_khr_push_descriptor",
-        feature = "vk_khr_descriptor_update_template"
+        all(
+            feature = "vk_khr_descriptor_update_template",
+            feature = "vk_khr_push_descriptor"
+        ),
+        all(
+            feature = "vk_khr_push_descriptor",
+            any(feature = "core_1_1", feature = "vk_khr_descriptor_update_template")
+        )
     ))]
     pub unsafe fn vkCmdPushDescriptorSetWithTemplateKHR(
         &self,
@@ -12663,7 +13242,14 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_nv_mesh_shader")]
+    #[cfg(all(
+        feature = "vk_nv_mesh_shader",
+        any(
+            feature = "core_1_2",
+            feature = "vk_amd_draw_indirect_count",
+            feature = "vk_khr_draw_indirect_count"
+        )
+    ))]
     pub unsafe fn vkCmdDrawMeshTasksIndirectCountNV(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -12722,7 +13308,14 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_ext_mesh_shader")]
+    #[cfg(all(
+        feature = "vk_ext_mesh_shader",
+        any(
+            feature = "core_1_2",
+            feature = "vk_amd_draw_indirect_count",
+            feature = "vk_khr_draw_indirect_count"
+        )
+    ))]
     pub unsafe fn vkCmdDrawMeshTasksIndirectCountEXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -13189,7 +13782,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_ray_tracing_maintenance1")]
+    #[cfg(all(
+        feature = "vk_khr_ray_tracing_maintenance1",
+        feature = "vk_khr_ray_tracing_pipeline"
+    ))]
     pub unsafe fn vkCmdTraceRaysIndirect2KHR(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -13300,7 +13896,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_ext_full_screen_exclusive")]
+    #[cfg(all(
+        feature = "vk_ext_full_screen_exclusive",
+        any(feature = "core_1_1", feature = "vk_khr_device_group")
+    ))]
     pub unsafe fn vkGetDeviceGroupSurfacePresentModes2EXT(
         &self,
         device: VkDevice,
@@ -14152,8 +14751,11 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        feature = "vk_ext_shader_object",
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            any(feature = "core_1_1", feature = "vk_khr_maintenance2")
+        )
     ))]
     pub unsafe fn vkCmdSetTessellationDomainOriginEXT(
         &self,
@@ -14305,8 +14907,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_ext_transform_feedback"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_ext_transform_feedback"
+        )
     ))]
     pub unsafe fn vkCmdSetRasterizationStreamEXT(
         &self,
@@ -14318,8 +14926,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub unsafe fn vkCmdSetConservativeRasterizationModeEXT(
         &self,
@@ -14334,8 +14948,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_conservative_rasterization",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub unsafe fn vkCmdSetExtraPrimitiveOverestimationSizeEXT(
         &self,
@@ -14350,8 +14970,11 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_depth_clip_enable",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(feature = "vk_ext_depth_clip_enable", feature = "vk_ext_shader_object")
     ))]
     pub unsafe fn vkCmdSetDepthClipEnableEXT(
         &self,
@@ -14361,8 +14984,11 @@ impl CmdsDevice {
         unsafe { (self.vkCmdSetDepthClipEnableEXT.unwrap())(commandBuffer, depthClipEnable) }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_ext_sample_locations"
+        ),
+        all(feature = "vk_ext_sample_locations", feature = "vk_ext_shader_object")
     ))]
     pub unsafe fn vkCmdSetSampleLocationsEnableEXT(
         &self,
@@ -14374,8 +15000,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_blend_operation_advanced",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_blend_operation_advanced",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub unsafe fn vkCmdSetColorBlendAdvancedEXT(
         &self,
@@ -14394,8 +15026,11 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_ext_provoking_vertex"
+        ),
+        all(feature = "vk_ext_provoking_vertex", feature = "vk_ext_shader_object")
     ))]
     pub unsafe fn vkCmdSetProvokingVertexModeEXT(
         &self,
@@ -14407,8 +15042,22 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        )
     ))]
     pub unsafe fn vkCmdSetLineRasterizationModeEXT(
         &self,
@@ -14420,8 +15069,22 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            any(
+                feature = "core_1_4",
+                feature = "vk_ext_line_rasterization",
+                feature = "vk_khr_line_rasterization"
+            )
+        )
     ))]
     pub unsafe fn vkCmdSetLineStippleEnableEXT(
         &self,
@@ -14431,8 +15094,14 @@ impl CmdsDevice {
         unsafe { (self.vkCmdSetLineStippleEnableEXT.unwrap())(commandBuffer, stippledLineEnable) }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_depth_clip_control",
+            feature = "vk_ext_extended_dynamic_state3"
+        ),
+        all(
+            feature = "vk_ext_depth_clip_control",
+            feature = "vk_ext_shader_object"
+        )
     ))]
     pub unsafe fn vkCmdSetDepthClipNegativeOneToOneEXT(
         &self,
@@ -14444,8 +15113,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_clip_space_w_scaling"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_clip_space_w_scaling"
+        )
     ))]
     pub unsafe fn vkCmdSetViewportWScalingEnableNV(
         &self,
@@ -14457,8 +15132,11 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_viewport_swizzle"
+        ),
+        all(feature = "vk_ext_shader_object", feature = "vk_nv_viewport_swizzle")
     ))]
     pub unsafe fn vkCmdSetViewportSwizzleNV(
         &self,
@@ -14477,8 +15155,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_fragment_coverage_to_color"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_fragment_coverage_to_color"
+        )
     ))]
     pub unsafe fn vkCmdSetCoverageToColorEnableNV(
         &self,
@@ -14490,8 +15174,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_fragment_coverage_to_color"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_fragment_coverage_to_color"
+        )
     ))]
     pub unsafe fn vkCmdSetCoverageToColorLocationNV(
         &self,
@@ -14506,8 +15196,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        )
     ))]
     pub unsafe fn vkCmdSetCoverageModulationModeNV(
         &self,
@@ -14519,8 +15215,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        )
     ))]
     pub unsafe fn vkCmdSetCoverageModulationTableEnableNV(
         &self,
@@ -14535,8 +15237,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_framebuffer_mixed_samples"
+        )
     ))]
     pub unsafe fn vkCmdSetCoverageModulationTableNV(
         &self,
@@ -14553,8 +15261,11 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_shading_rate_image"
+        ),
+        all(feature = "vk_ext_shader_object", feature = "vk_nv_shading_rate_image")
     ))]
     pub unsafe fn vkCmdSetShadingRateImageEnableNV(
         &self,
@@ -14566,8 +15277,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_coverage_reduction_mode"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_coverage_reduction_mode"
+        )
     ))]
     pub unsafe fn vkCmdSetCoverageReductionModeNV(
         &self,
@@ -14579,8 +15296,14 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_extended_dynamic_state3",
-        feature = "vk_ext_shader_object"
+        all(
+            feature = "vk_ext_extended_dynamic_state3",
+            feature = "vk_nv_representative_fragment_test"
+        ),
+        all(
+            feature = "vk_ext_shader_object",
+            feature = "vk_nv_representative_fragment_test"
+        )
     ))]
     pub unsafe fn vkCmdSetRepresentativeFragmentTestEnableNV(
         &self,
@@ -14868,8 +15591,8 @@ impl CmdsDevice {
         }
     }
     #[cfg(any(
-        feature = "vk_ext_vertex_input_dynamic_state",
-        feature = "vk_ext_shader_object"
+        feature = "vk_ext_shader_object",
+        feature = "vk_ext_vertex_input_dynamic_state"
     ))]
     pub unsafe fn vkCmdSetVertexInputEXT(
         &self,
@@ -15025,7 +15748,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdWriteTimestamp2KHR.unwrap())(commandBuffer, stage, queryPool, query) }
     }
-    #[cfg(feature = "vk_amd_buffer_marker")]
+    #[cfg(all(
+        feature = "vk_amd_buffer_marker",
+        any(feature = "core_1_3", feature = "vk_khr_synchronization2")
+    ))]
     pub unsafe fn vkCmdWriteBufferMarker2AMD(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -15044,7 +15770,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_nv_device_diagnostic_checkpoints")]
+    #[cfg(all(
+        feature = "vk_nv_device_diagnostic_checkpoints",
+        any(feature = "core_1_3", feature = "vk_khr_synchronization2")
+    ))]
     pub unsafe fn vkGetQueueCheckpointData2NV(
         &self,
         queue: VkQueue,
@@ -15542,7 +16271,13 @@ impl CmdsDevice {
     ) -> VkResult {
         unsafe { (self.vkGetSamplerOpaqueCaptureDescriptorDataEXT.unwrap())(device, pInfo, pData) }
     }
-    #[cfg(feature = "vk_ext_descriptor_buffer")]
+    #[cfg(all(
+        feature = "vk_ext_descriptor_buffer",
+        any(
+            feature = "vk_khr_acceleration_structure",
+            feature = "vk_nv_ray_tracing"
+        )
+    ))]
     pub unsafe fn vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT(
         &self,
         device: VkDevice,
@@ -16439,6 +17174,128 @@ impl CmdsDevice {
             )
         }
     }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkCreateGpaSessionAMD(
+        &self,
+        device: VkDevice,
+        pCreateInfo: *const VkGpaSessionCreateInfoAMD,
+        pAllocator: *const VkAllocationCallbacks,
+        pGpaSession: *mut VkGpaSessionAMD,
+    ) -> VkResult {
+        unsafe {
+            (self.vkCreateGpaSessionAMD.unwrap())(device, pCreateInfo, pAllocator, pGpaSession)
+        }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkDestroyGpaSessionAMD(
+        &self,
+        device: VkDevice,
+        gpaSession: VkGpaSessionAMD,
+        pAllocator: *const VkAllocationCallbacks,
+    ) -> () {
+        unsafe { (self.vkDestroyGpaSessionAMD.unwrap())(device, gpaSession, pAllocator) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkSetGpaDeviceClockModeAMD(
+        &self,
+        device: VkDevice,
+        pInfo: *mut VkGpaDeviceClockModeInfoAMD,
+    ) -> VkResult {
+        unsafe { (self.vkSetGpaDeviceClockModeAMD.unwrap())(device, pInfo) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkGetGpaDeviceClockInfoAMD(
+        &self,
+        device: VkDevice,
+        pInfo: *mut VkGpaDeviceGetClockInfoAMD,
+    ) -> VkResult {
+        unsafe { (self.vkGetGpaDeviceClockInfoAMD.unwrap())(device, pInfo) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkCmdBeginGpaSessionAMD(
+        &self,
+        commandBuffer: VkCommandBuffer,
+        gpaSession: VkGpaSessionAMD,
+    ) -> VkResult {
+        unsafe { (self.vkCmdBeginGpaSessionAMD.unwrap())(commandBuffer, gpaSession) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkCmdEndGpaSessionAMD(
+        &self,
+        commandBuffer: VkCommandBuffer,
+        gpaSession: VkGpaSessionAMD,
+    ) -> VkResult {
+        unsafe { (self.vkCmdEndGpaSessionAMD.unwrap())(commandBuffer, gpaSession) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkCmdBeginGpaSampleAMD(
+        &self,
+        commandBuffer: VkCommandBuffer,
+        gpaSession: VkGpaSessionAMD,
+        pGpaSampleBeginInfo: *const VkGpaSampleBeginInfoAMD,
+        pSampleID: *mut u32,
+    ) -> VkResult {
+        unsafe {
+            (self.vkCmdBeginGpaSampleAMD.unwrap())(
+                commandBuffer,
+                gpaSession,
+                pGpaSampleBeginInfo,
+                pSampleID,
+            )
+        }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkCmdEndGpaSampleAMD(
+        &self,
+        commandBuffer: VkCommandBuffer,
+        gpaSession: VkGpaSessionAMD,
+        sampleID: u32,
+    ) -> () {
+        unsafe { (self.vkCmdEndGpaSampleAMD.unwrap())(commandBuffer, gpaSession, sampleID) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkGetGpaSessionStatusAMD(
+        &self,
+        device: VkDevice,
+        gpaSession: VkGpaSessionAMD,
+    ) -> VkResult {
+        unsafe { (self.vkGetGpaSessionStatusAMD.unwrap())(device, gpaSession) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkGetGpaSessionResultsAMD(
+        &self,
+        device: VkDevice,
+        gpaSession: VkGpaSessionAMD,
+        sampleID: u32,
+        pSizeInBytes: *mut usize,
+        pData: *mut c_void,
+    ) -> VkResult {
+        unsafe {
+            (self.vkGetGpaSessionResultsAMD.unwrap())(
+                device,
+                gpaSession,
+                sampleID,
+                pSizeInBytes,
+                pData,
+            )
+        }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkResetGpaSessionAMD(
+        &self,
+        device: VkDevice,
+        gpaSession: VkGpaSessionAMD,
+    ) -> VkResult {
+        unsafe { (self.vkResetGpaSessionAMD.unwrap())(device, gpaSession) }
+    }
+    #[cfg(feature = "vk_amd_gpa_interface")]
+    pub unsafe fn vkCmdCopyGpaSessionResultsAMD(
+        &self,
+        commandBuffer: VkCommandBuffer,
+        gpaSession: VkGpaSessionAMD,
+    ) -> () {
+        unsafe { (self.vkCmdCopyGpaSessionResultsAMD.unwrap())(commandBuffer, gpaSession) }
+    }
     #[cfg(feature = "core_1_4")]
     pub unsafe fn vkCmdBindDescriptorSets2(
         &self,
@@ -16481,7 +17338,7 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdPushDescriptorSet2.unwrap())(commandBuffer, pPushDescriptorSetInfo) }
     }
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_khr_maintenance6", feature = "vk_khr_push_descriptor"))]
     pub unsafe fn vkCmdPushDescriptorSet2KHR(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -16502,7 +17359,7 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_khr_maintenance6", feature = "vk_khr_push_descriptor"))]
     pub unsafe fn vkCmdPushDescriptorSetWithTemplate2KHR(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -16515,7 +17372,7 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_ext_descriptor_buffer", feature = "vk_khr_maintenance6"))]
     pub unsafe fn vkCmdSetDescriptorBufferOffsets2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -16528,7 +17385,7 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_maintenance6")]
+    #[cfg(all(feature = "vk_ext_descriptor_buffer", feature = "vk_khr_maintenance6"))]
     pub unsafe fn vkCmdBindDescriptorBufferEmbeddedSamplers2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -16585,6 +17442,65 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkQueueNotifyOutOfBandNV.unwrap())(queue, pQueueTypeInfo) }
     }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkSetLatencySleepModeLegacyNV(
+        &self,
+        device: VkDevice,
+        lowLatencyMode: VkBool32,
+        lowLatencyBoost: VkBool32,
+        minimumIntervalUs: u32,
+    ) -> () {
+        unsafe {
+            (self.vkSetLatencySleepModeLegacyNV.unwrap())(
+                device,
+                lowLatencyMode,
+                lowLatencyBoost,
+                minimumIntervalUs,
+            )
+        }
+    }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkLatencySleepLegacyNV(
+        &self,
+        device: VkDevice,
+        signalSemaphore: VkSemaphore,
+        value: u64,
+    ) -> () {
+        unsafe { (self.vkLatencySleepLegacyNV.unwrap())(device, signalSemaphore, value) }
+    }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkSetLatencyMarkerLegacyNV(
+        &self,
+        device: VkDevice,
+        frameID: u64,
+        marker: u32,
+    ) -> () {
+        unsafe { (self.vkSetLatencyMarkerLegacyNV.unwrap())(device, frameID, marker) }
+    }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkGetLatencyTimingsLegacyNV(
+        &self,
+        device: VkDevice,
+        pTimings: *mut c_void,
+    ) -> () {
+        unsafe { (self.vkGetLatencyTimingsLegacyNV.unwrap())(device, pTimings) }
+    }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkQueueNotifyOutOfBandLegacyNV(&self, queue: VkQueue, queueType: u32) -> () {
+        unsafe { (self.vkQueueNotifyOutOfBandLegacyNV.unwrap())(queue, queueType) }
+    }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkGetSleepStatusLegacyNV(
+        &self,
+        device: VkDevice,
+        pLowLatencyMode: *mut VkBool32,
+    ) -> () {
+        unsafe { (self.vkGetSleepStatusLegacyNV.unwrap())(device, pLowLatencyMode) }
+    }
+    #[cfg(feature = "vk_nv_low_latency")]
+    pub unsafe fn vkShutdownLatencyDeviceLegacyNV(&self, device: VkDevice) -> () {
+        unsafe { (self.vkShutdownLatencyDeviceLegacyNV.unwrap())(device) }
+    }
     #[cfg(feature = "core_1_4")]
     pub unsafe fn vkCmdSetRenderingAttachmentLocations(
         &self,
@@ -16631,10 +17547,7 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(any(
-        feature = "vk_ext_shader_object",
-        feature = "vk_ext_depth_clamp_control"
-    ))]
+    #[cfg(feature = "vk_ext_depth_clamp_control")]
     pub unsafe fn vkCmdSetDepthClampRangeEXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -16905,7 +17818,7 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdCopyTensorARM.unwrap())(commandBuffer, pCopyTensorInfo) }
     }
-    #[cfg(feature = "vk_arm_tensors")]
+    #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_buffer"))]
     pub unsafe fn vkGetTensorOpaqueCaptureDescriptorDataARM(
         &self,
         device: VkDevice,
@@ -16914,7 +17827,7 @@ impl CmdsDevice {
     ) -> VkResult {
         unsafe { (self.vkGetTensorOpaqueCaptureDescriptorDataARM.unwrap())(device, pInfo, pData) }
     }
-    #[cfg(feature = "vk_arm_tensors")]
+    #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_buffer"))]
     pub unsafe fn vkGetTensorViewOpaqueCaptureDescriptorDataARM(
         &self,
         device: VkDevice,
@@ -17156,7 +18069,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdPushDataEXT.unwrap())(commandBuffer, pPushDataInfo) }
     }
-    #[cfg(feature = "vk_ext_descriptor_heap")]
+    #[cfg(all(
+        feature = "vk_ext_custom_border_color",
+        feature = "vk_ext_descriptor_heap"
+    ))]
     pub unsafe fn vkRegisterCustomBorderColorEXT(
         &self,
         device: VkDevice,
@@ -17173,7 +18089,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_ext_descriptor_heap")]
+    #[cfg(all(
+        feature = "vk_ext_custom_border_color",
+        feature = "vk_ext_descriptor_heap"
+    ))]
     pub unsafe fn vkUnregisterCustomBorderColorEXT(&self, device: VkDevice, index: u32) -> () {
         unsafe { (self.vkUnregisterCustomBorderColorEXT.unwrap())(device, index) }
     }
@@ -17189,7 +18108,7 @@ impl CmdsDevice {
             (self.vkGetImageOpaqueCaptureDataEXT.unwrap())(device, imageCount, pImages, pDatas)
         }
     }
-    #[cfg(feature = "vk_ext_descriptor_heap")]
+    #[cfg(all(feature = "vk_arm_tensors", feature = "vk_ext_descriptor_heap"))]
     pub unsafe fn vkGetTensorOpaqueCaptureDataARM(
         &self,
         device: VkDevice,
@@ -17277,7 +18196,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_conditional_rendering",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdBeginConditionalRendering2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17290,7 +18212,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdBindTransformFeedbackBuffers2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17307,7 +18232,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdBeginTransformFeedback2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17324,7 +18252,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdEndTransformFeedback2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17341,7 +18272,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_transform_feedback",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdDrawIndirectByteCount2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17362,7 +18296,10 @@ impl CmdsDevice {
             )
         }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_amd_buffer_marker",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdWriteMarkerToMemoryAMD(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17411,7 +18348,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdDrawIndexedIndirect2KHR.unwrap())(commandBuffer, pInfo) }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_khr_device_address_commands",
+        any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+    ))]
     pub unsafe fn vkCmdDrawIndirectCount2KHR(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17419,7 +18359,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdDrawIndirectCount2KHR.unwrap())(commandBuffer, pInfo) }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_khr_device_address_commands",
+        any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+    ))]
     pub unsafe fn vkCmdDrawIndexedIndirectCount2KHR(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17427,7 +18370,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdDrawIndexedIndirectCount2KHR.unwrap())(commandBuffer, pInfo) }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_mesh_shader",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCmdDrawMeshTasksIndirect2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17435,7 +18381,11 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdDrawMeshTasksIndirect2EXT.unwrap())(commandBuffer, pInfo) }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_ext_mesh_shader",
+        feature = "vk_khr_device_address_commands",
+        any(feature = "core_1_2", feature = "vk_khr_draw_indirect_count")
+    ))]
     pub unsafe fn vkCmdDrawMeshTasksIndirectCount2EXT(
         &self,
         commandBuffer: VkCommandBuffer,
@@ -17451,7 +18401,10 @@ impl CmdsDevice {
     ) -> () {
         unsafe { (self.vkCmdDispatchIndirect2KHR.unwrap())(commandBuffer, pInfo) }
     }
-    #[cfg(feature = "vk_khr_device_address_commands")]
+    #[cfg(all(
+        feature = "vk_khr_acceleration_structure",
+        feature = "vk_khr_device_address_commands"
+    ))]
     pub unsafe fn vkCreateAccelerationStructure2KHR(
         &self,
         device: VkDevice,

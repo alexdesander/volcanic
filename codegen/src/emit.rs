@@ -1,5 +1,5 @@
 use crate::ctype::Decl;
-use crate::registry::{Command, EnumEntry, Extension, Registry, TypeDef};
+use crate::registry::{Command, EnumEntry, Registry, TypeDef};
 use crate::select;
 use indexmap::{IndexMap, IndexSet};
 
@@ -8,6 +8,7 @@ struct ResolvedEnum {
     entry: EnumEntry,
     group_name: Option<String>,
     extension_number: Option<u32>,
+    condition: select::FeatureExpr,
 }
 
 struct IndexedEnum {
@@ -37,26 +38,17 @@ struct RustEnumInfo {
 struct RustEnumVariant {
     name: String,
     value: String,
-    features: IndexSet<String>,
+    condition: select::FeatureExpr,
 }
 
 struct EmitModule {
     source_name: String,
     feature_name: String,
+    prerequisite: select::FeatureExpr,
     guards: IndexSet<String>,
-    types: IndexSet<String>,
-    commands: IndexSet<String>,
-    enums: Vec<ResolvedEnum>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-enum RequirementExpr {
-    Feature(String),
-    All(Vec<RequirementExpr>),
-    Any(Vec<RequirementExpr>),
-    Not(Box<RequirementExpr>),
-    True,
-    False,
+    types: IndexMap<String, select::FeatureExpr>,
+    commands: IndexMap<String, select::FeatureExpr>,
+    enums: IndexMap<String, ResolvedEnum>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -68,9 +60,9 @@ enum CommandScope {
 
 #[derive(Default)]
 struct Ownership {
-    types: IndexMap<String, IndexSet<String>>,
-    consts: IndexMap<String, IndexSet<String>>,
-    enums: IndexMap<String, IndexSet<String>>,
+    types: IndexMap<String, select::FeatureExpr>,
+    consts: IndexMap<String, select::FeatureExpr>,
+    enums: IndexMap<String, select::FeatureExpr>,
 }
 
 pub struct Generated {
@@ -81,7 +73,8 @@ pub struct Generated {
 pub fn generate(vk: &Registry, video: &Registry) -> Generated {
     let selection = select::select_vulkan(vk, video);
     let enum_index = enum_index(vk, video, &selection);
-    let modules = emit_modules(vk, video, &selection, &enum_index);
+    let mut modules = emit_modules(&selection, &enum_index);
+    expand_module_dependencies(vk, video, &enum_index, &mut modules);
     let mut ctx = Context::new(vk, video, &modules);
 
     let mut out = generated_header();
@@ -187,25 +180,25 @@ impl Context {
         }
     }
 
-    fn type_features(&self, name: &str) -> &IndexSet<String> {
+    fn type_condition(&self, name: &str) -> &select::FeatureExpr {
         self.ownership
             .types
             .get(name)
             .unwrap_or_else(|| panic!("type {name} has no feature owner"))
     }
 
-    fn type_features_opt(&self, name: &str) -> Option<&IndexSet<String>> {
+    fn type_condition_opt(&self, name: &str) -> Option<&select::FeatureExpr> {
         self.ownership.types.get(name)
     }
 
-    fn const_features(&self, name: &str) -> &IndexSet<String> {
+    fn const_condition(&self, name: &str) -> &select::FeatureExpr {
         self.ownership
             .consts
             .get(name)
             .unwrap_or_else(|| panic!("constant {name} has no feature owner"))
     }
 
-    fn enum_features(&self, name: &str) -> &IndexSet<String> {
+    fn enum_condition(&self, name: &str) -> &select::FeatureExpr {
         self.ownership
             .enums
             .get(name)
@@ -233,28 +226,28 @@ fn item_ownership(vk: &Registry, video: &Registry, modules: &[EmitModule]) -> Ow
     }
 
     for module in modules {
-        let feature = module.feature_name.as_str();
+        let feature = select::FeatureExpr::feature(&module.feature_name);
 
         for guard in &module.guards {
-            add_owner(&mut ownership.consts, guard, feature);
+            add_owner(&mut ownership.consts, guard, feature.clone());
         }
 
-        for name in &module.types {
+        for (name, condition) in &module.types {
             if is_native(name) {
-                add_owner(&mut ownership.types, name, feature);
+                add_owner(&mut ownership.types, name, condition.clone());
             }
             if let Some(defs) = types.get(name.as_str()) {
                 for ty in defs {
-                    add_type_owners(&mut ownership, &enum_groups, ty, feature);
+                    add_type_owners(&mut ownership, &enum_groups, ty, condition);
                 }
             }
         }
 
-        for command_name in &module.commands {
+        for (command_name, condition) in &module.commands {
             add_owner(
                 &mut ownership.types,
                 &format!("PFN_{command_name}"),
-                feature,
+                condition.clone(),
             );
             let command = commands
                 .get(command_name.as_str())
@@ -262,16 +255,24 @@ fn item_ownership(vk: &Registry, video: &Registry, modules: &[EmitModule]) -> Ow
                 .unwrap_or_else(|| panic!("unknown command {command_name}"));
             let signature = resolve_command_signature(command, &commands);
             if let Some(proto) = &signature.proto {
-                add_decl_owners(&mut ownership, proto, feature);
+                add_decl_owners(&mut ownership, proto, condition);
             }
             for param in &signature.params {
-                add_decl_owners(&mut ownership, param, feature);
+                add_decl_owners(&mut ownership, param, condition);
             }
         }
 
-        for resolved in &module.enums {
-            add_owner(&mut ownership.enums, &resolved.entry.name, feature);
-            add_owner(&mut ownership.consts, &resolved.entry.name, feature);
+        for resolved in module.enums.values() {
+            add_owner(
+                &mut ownership.enums,
+                &resolved.entry.name,
+                resolved.condition.clone(),
+            );
+            add_owner(
+                &mut ownership.consts,
+                &resolved.entry.name,
+                resolved.condition.clone(),
+            );
         }
     }
 
@@ -282,18 +283,18 @@ fn add_type_owners(
     ownership: &mut Ownership,
     enum_groups: &IndexMap<&str, &crate::registry::EnumGroup>,
     ty: &TypeDef,
-    feature: &str,
+    condition: &select::FeatureExpr,
 ) {
     if !select::api_matches(ty.api.as_deref()) {
         return;
     }
 
     if ty.category == "define" {
-        add_owner(&mut ownership.consts, &ty.name, feature);
+        add_owner(&mut ownership.consts, &ty.name, condition.clone());
         return;
     }
 
-    add_owner(&mut ownership.types, &ty.name, feature);
+    add_owner(&mut ownership.types, &ty.name, condition.clone());
 
     if ty.category == "handle"
         && !ty
@@ -301,29 +302,33 @@ fn add_type_owners(
             .as_deref()
             .is_some_and(|name| name == "VK_DEFINE_NON_DISPATCHABLE_HANDLE")
     {
-        add_owner(&mut ownership.types, &format!("{}_T", ty.name), feature);
+        add_owner(
+            &mut ownership.types,
+            &format!("{}_T", ty.name),
+            condition.clone(),
+        );
     }
 
     if ty.category == "enum" {
-        add_enum_group_owners(ownership, enum_groups, &ty.name, feature);
+        add_enum_group_owners(ownership, enum_groups, &ty.name, condition);
     }
 
     if ty.category == "bitmask"
         && let Some(bits_name) = ty.bitvalues.as_deref().or(ty.requires.as_deref())
     {
-        add_enum_group_owners(ownership, enum_groups, bits_name, feature);
+        add_enum_group_owners(ownership, enum_groups, bits_name, condition);
     }
 
     if let Some(decl) = &ty.underlying_decl {
-        add_decl_owners(ownership, decl, feature);
+        add_decl_owners(ownership, decl, condition);
     }
     for member in &ty.members {
-        add_decl_owners(ownership, member, feature);
+        add_decl_owners(ownership, member, condition);
     }
     if let Some(func) = &ty.func {
-        add_decl_owners(ownership, &func.proto, feature);
+        add_decl_owners(ownership, &func.proto, condition);
         for param in &func.params {
-            add_decl_owners(ownership, param, feature);
+            add_decl_owners(ownership, param, condition);
         }
     }
 }
@@ -332,29 +337,31 @@ fn add_enum_group_owners(
     ownership: &mut Ownership,
     enum_groups: &IndexMap<&str, &crate::registry::EnumGroup>,
     group_name: &str,
-    feature: &str,
+    condition: &select::FeatureExpr,
 ) {
     let Some(group) = enum_groups.get(group_name).copied() else {
         return;
     };
     for entry in &group.entries {
         if select::api_matches(entry.api.as_deref()) {
-            add_owner(&mut ownership.enums, &entry.name, feature);
-            add_owner(&mut ownership.consts, &entry.name, feature);
+            add_owner(&mut ownership.enums, &entry.name, condition.clone());
+            add_owner(&mut ownership.consts, &entry.name, condition.clone());
         }
     }
 }
 
-fn add_decl_owners(ownership: &mut Ownership, decl: &Decl, feature: &str) {
+fn add_decl_owners(ownership: &mut Ownership, decl: &Decl, condition: &select::FeatureExpr) {
     if select::api_matches(decl.api.as_deref()) && is_native(&decl.base) {
-        add_owner(&mut ownership.types, &decl.base, feature);
+        add_owner(&mut ownership.types, &decl.base, condition.clone());
     }
 }
 
-fn add_owner(map: &mut IndexMap<String, IndexSet<String>>, name: &str, feature: &str) {
-    map.entry(name.to_string())
-        .or_default()
-        .insert(feature.to_string());
+fn add_owner(
+    map: &mut IndexMap<String, select::FeatureExpr>,
+    name: &str,
+    condition: select::FeatureExpr,
+) {
+    select::insert_condition(map, name, condition);
 }
 
 fn rust_enum_infos(
@@ -371,7 +378,7 @@ fn rust_enum_infos(
     let mut seen_values: IndexMap<String, IndexMap<String, String>> = IndexMap::new();
 
     for module in modules {
-        for resolved in &module.enums {
+        for resolved in module.enums.values() {
             let Some(group_name) = &resolved.group_name else {
                 continue;
             };
@@ -387,7 +394,7 @@ fn rust_enum_infos(
                 group_name,
                 &resolved.entry,
                 resolved.extension_number,
-                &module.feature_name,
+                &resolved.condition,
             );
         }
     }
@@ -420,7 +427,7 @@ fn insert_rust_enum_variant(
     group_name: &str,
     entry: &EnumEntry,
     extension_number: Option<u32>,
-    feature_name: &str,
+    condition: &select::FeatureExpr,
 ) {
     if !select::api_matches(entry.api.as_deref()) || entry.alias.is_some() {
         return;
@@ -441,7 +448,8 @@ fn insert_rust_enum_variant(
                     )
             })
         {
-            variant.features.insert(feature_name.to_string());
+            variant.condition =
+                select::FeatureExpr::any([variant.condition.clone(), condition.clone()]);
         }
         return;
     }
@@ -479,7 +487,7 @@ fn insert_rust_enum_variant(
         .push(RustEnumVariant {
             name: variant_name,
             value,
-            features: IndexSet::from([feature_name.to_string()]),
+            condition: condition.clone(),
         });
 }
 
@@ -577,7 +585,7 @@ fn flag_constants(
     }
 
     for module in modules {
-        for resolved in &module.enums {
+        for resolved in module.enums.values() {
             let Some(group_name) = &resolved.group_name else {
                 continue;
             };
@@ -835,8 +843,9 @@ fn emit_feature_requirement_errors(out: &mut String, vk: &Registry, modules: &[E
         let Some(extension) = extensions.get(module.source_name.as_str()).copied() else {
             continue;
         };
-        let requirement = extension_requirement_expr(extension, &known_features);
-        if requirement == RequirementExpr::True {
+        let requirement =
+            select::extension_requirement_expr(extension.depends.as_deref(), &known_features);
+        if requirement == select::FeatureExpr::True {
             continue;
         }
 
@@ -856,266 +865,6 @@ fn emit_feature_requirement_errors(out: &mut String, vk: &Registry, modules: &[E
         out.truncate(start);
     } else {
         out.push('\n');
-    }
-}
-
-fn extension_requirement_expr(
-    extension: &Extension,
-    known_features: &IndexSet<String>,
-) -> RequirementExpr {
-    let mut requirement = RequirementExpr::Feature("core_1_0".to_string());
-    if let Some(depends) = extension.depends.as_deref() {
-        requirement = RequirementExpr::all(vec![
-            requirement,
-            RequirementParser::new(depends, known_features).parse(),
-        ]);
-    }
-    requirement
-}
-
-impl RequirementExpr {
-    fn all(exprs: Vec<Self>) -> Self {
-        let mut out = Vec::new();
-        for expr in exprs {
-            match expr {
-                Self::True => {}
-                Self::False => return Self::False,
-                Self::All(children) => {
-                    for child in children {
-                        push_unique_requirement(&mut out, child);
-                    }
-                }
-                other => push_unique_requirement(&mut out, other),
-            }
-        }
-        match out.len() {
-            0 => Self::True,
-            1 => out.pop().unwrap(),
-            _ => Self::All(out),
-        }
-    }
-
-    fn any(exprs: Vec<Self>) -> Self {
-        let mut out = Vec::new();
-        for expr in exprs {
-            match expr {
-                Self::True => return Self::True,
-                Self::False => {}
-                Self::Any(children) => {
-                    for child in children {
-                        push_unique_requirement(&mut out, child);
-                    }
-                }
-                other => push_unique_requirement(&mut out, other),
-            }
-        }
-        match out.len() {
-            0 => Self::False,
-            1 => out.pop().unwrap(),
-            _ => Self::Any(out),
-        }
-    }
-
-    fn not(expr: Self) -> Self {
-        match expr {
-            Self::True => Self::False,
-            Self::False => Self::True,
-            Self::Not(inner) => *inner,
-            other => Self::Not(Box::new(other)),
-        }
-    }
-
-    fn cfg_expr(&self) -> String {
-        match self {
-            Self::Feature(feature) => format!("feature = \"{feature}\""),
-            Self::All(exprs) => format!(
-                "all({})",
-                exprs
-                    .iter()
-                    .map(Self::cfg_expr)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            Self::Any(exprs) => format!(
-                "any({})",
-                exprs
-                    .iter()
-                    .map(Self::cfg_expr)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            Self::Not(expr) => format!("not({})", expr.cfg_expr()),
-            Self::True => "all()".to_string(),
-            Self::False => "any()".to_string(),
-        }
-    }
-
-    fn description(&self) -> String {
-        match self {
-            Self::Feature(feature) => format!("feature `{feature}`"),
-            Self::All(exprs) => exprs
-                .iter()
-                .map(requirement_description_part)
-                .collect::<Vec<_>>()
-                .join(" and "),
-            Self::Any(exprs) => exprs
-                .iter()
-                .map(requirement_description_part)
-                .collect::<Vec<_>>()
-                .join(" or "),
-            Self::Not(expr) => format!("not {}", requirement_description_part(expr)),
-            Self::True => "no additional features".to_string(),
-            Self::False => "an unavailable feature requirement".to_string(),
-        }
-    }
-}
-
-fn push_unique_requirement(exprs: &mut Vec<RequirementExpr>, expr: RequirementExpr) {
-    if !exprs.contains(&expr) {
-        exprs.push(expr);
-    }
-}
-
-fn requirement_description_part(expr: &RequirementExpr) -> String {
-    let description = expr.description();
-    if matches!(
-        expr,
-        RequirementExpr::Feature(_)
-            | RequirementExpr::Not(_)
-            | RequirementExpr::True
-            | RequirementExpr::False
-    ) {
-        description
-    } else {
-        format!("({description})")
-    }
-}
-
-struct RequirementParser<'a> {
-    input: &'a [u8],
-    pos: usize,
-    known_features: &'a IndexSet<String>,
-}
-
-impl<'a> RequirementParser<'a> {
-    fn new(input: &'a str, known_features: &'a IndexSet<String>) -> Self {
-        Self {
-            input: input.as_bytes(),
-            pos: 0,
-            known_features,
-        }
-    }
-
-    fn parse(mut self) -> RequirementExpr {
-        let value = self.expr();
-        self.skip_ws();
-        value
-    }
-
-    fn expr(&mut self) -> RequirementExpr {
-        let mut value = self.term();
-        loop {
-            self.skip_ws();
-            match self.peek() {
-                Some(b'+') => {
-                    self.pos += 1;
-                    value = RequirementExpr::all(vec![value, self.term()]);
-                }
-                Some(b',') => {
-                    self.pos += 1;
-                    value = RequirementExpr::any(vec![value, self.term()]);
-                }
-                _ => return value,
-            }
-        }
-    }
-
-    fn term(&mut self) -> RequirementExpr {
-        self.skip_ws();
-        match self.peek() {
-            Some(b'(') => {
-                self.pos += 1;
-                let value = self.expr();
-                self.skip_ws();
-                if self.peek() == Some(b')') {
-                    self.pos += 1;
-                }
-                value
-            }
-            Some(b'!') => {
-                self.pos += 1;
-                RequirementExpr::not(self.term())
-            }
-            _ => {
-                let token = self.token().to_string();
-                symbol_requirement(&token, self.known_features)
-            }
-        }
-    }
-
-    fn token(&mut self) -> &str {
-        self.skip_ws();
-        let start = self.pos;
-        while let Some(ch) = self.peek() {
-            if ch.is_ascii_alphanumeric() || matches!(ch, b'_' | b':') {
-                self.pos += 1;
-            } else {
-                break;
-            }
-        }
-        std::str::from_utf8(&self.input[start..self.pos]).unwrap()
-    }
-
-    fn skip_ws(&mut self) {
-        while self.peek().is_some_and(|ch| ch.is_ascii_whitespace()) {
-            self.pos += 1;
-        }
-    }
-
-    fn peek(&self) -> Option<u8> {
-        self.input.get(self.pos).copied()
-    }
-}
-
-fn symbol_requirement(symbol: &str, known_features: &IndexSet<String>) -> RequirementExpr {
-    if symbol.is_empty() || symbol.contains("::") {
-        return RequirementExpr::True;
-    }
-    if let Some(feature) = core_feature_for_symbol(symbol) {
-        return RequirementExpr::Feature(feature.to_string());
-    }
-
-    let feature = select::module_name(symbol);
-    if known_features.contains(&feature) {
-        RequirementExpr::Feature(feature)
-    } else {
-        RequirementExpr::False
-    }
-}
-
-fn core_feature_for_symbol(symbol: &str) -> Option<&'static str> {
-    match symbol {
-        "VK_BASE_VERSION_1_0"
-        | "VK_COMPUTE_VERSION_1_0"
-        | "VK_GRAPHICS_VERSION_1_0"
-        | "VK_VERSION_1_0" => Some("core_1_0"),
-        "VK_BASE_VERSION_1_1"
-        | "VK_COMPUTE_VERSION_1_1"
-        | "VK_GRAPHICS_VERSION_1_1"
-        | "VK_VERSION_1_1" => Some("core_1_1"),
-        "VK_BASE_VERSION_1_2"
-        | "VK_COMPUTE_VERSION_1_2"
-        | "VK_GRAPHICS_VERSION_1_2"
-        | "VK_VERSION_1_2" => Some("core_1_2"),
-        "VK_BASE_VERSION_1_3"
-        | "VK_COMPUTE_VERSION_1_3"
-        | "VK_GRAPHICS_VERSION_1_3"
-        | "VK_VERSION_1_3" => Some("core_1_3"),
-        "VK_BASE_VERSION_1_4"
-        | "VK_COMPUTE_VERSION_1_4"
-        | "VK_GRAPHICS_VERSION_1_4"
-        | "VK_VERSION_1_4" => Some("core_1_4"),
-        _ => None,
     }
 }
 
@@ -1163,80 +912,354 @@ fn enum_index(
 fn resolve_required_enums(
     required: &[select::RequiredEnum],
     enum_index: &IndexMap<String, IndexedEnum>,
-) -> Vec<ResolvedEnum> {
-    required
-        .iter()
-        .map(|required| {
-            if required.entry.value.is_some()
-                || required.entry.bitpos.is_some()
-                || required.entry.offset.is_some()
-                || required.entry.alias.is_some()
-            {
-                ResolvedEnum {
-                    group_name: required.entry.extends.clone(),
-                    entry: required.entry.clone(),
-                    extension_number: required.extension_number,
-                }
-            } else {
-                let indexed = enum_index
-                    .get(&required.entry.name)
-                    .unwrap_or_else(|| panic!("unknown required enum {}", required.entry.name));
-                ResolvedEnum {
-                    entry: indexed.entry.clone(),
-                    group_name: indexed.group_name.clone(),
-                    extension_number: indexed.extension_number.or(required.extension_number),
-                }
+) -> IndexMap<String, ResolvedEnum> {
+    let mut enums = IndexMap::new();
+    for required in required {
+        let resolved = if required.entry.value.is_some()
+            || required.entry.bitpos.is_some()
+            || required.entry.offset.is_some()
+            || required.entry.alias.is_some()
+        {
+            ResolvedEnum {
+                group_name: required.entry.extends.clone(),
+                entry: required.entry.clone(),
+                extension_number: required.extension_number,
+                condition: required.condition.clone(),
             }
-        })
-        .collect()
+        } else {
+            let indexed = enum_index
+                .get(&required.entry.name)
+                .unwrap_or_else(|| panic!("unknown required enum {}", required.entry.name));
+            ResolvedEnum {
+                entry: indexed.entry.clone(),
+                group_name: indexed.group_name.clone(),
+                extension_number: indexed.extension_number.or(required.extension_number),
+                condition: required.condition.clone(),
+            }
+        };
+        insert_resolved_enum(&mut enums, resolved);
+    }
+    enums
 }
 
 fn emit_modules(
-    vk: &Registry,
-    video: &Registry,
     selection: &select::Selection,
     enum_index: &IndexMap<String, IndexedEnum>,
 ) -> Vec<EmitModule> {
     selection
         .modules
         .iter()
-        .map(|module| {
-            let mut enums = resolve_required_enums(&module.enums, enum_index);
-            add_owned_enum_groups(vk, video, &module.types, &mut enums);
-            EmitModule {
-                source_name: module.source_name.clone(),
-                feature_name: module.rust_name.clone(),
-                guards: module.guards.clone(),
-                types: module.types.clone(),
-                commands: module.commands.clone(),
-                enums,
-            }
+        .map(|module| EmitModule {
+            source_name: module.source_name.clone(),
+            feature_name: module.rust_name.clone(),
+            prerequisite: module.prerequisite.clone(),
+            guards: module.guards.clone(),
+            types: module.types.clone(),
+            commands: module.commands.clone(),
+            enums: resolve_required_enums(&module.enums, enum_index),
         })
         .collect()
 }
 
-fn add_owned_enum_groups(
+fn insert_resolved_enum(
+    enums: &mut IndexMap<String, ResolvedEnum>,
+    resolved: ResolvedEnum,
+) -> bool {
+    if let Some(existing) = enums.get_mut(&resolved.entry.name) {
+        let condition = select::FeatureExpr::any([existing.condition.clone(), resolved.condition]);
+        let changed = existing.condition != condition;
+        existing.condition = condition;
+        if existing.group_name.is_none() {
+            existing.group_name = resolved.group_name;
+        }
+        if existing.extension_number.is_none() {
+            existing.extension_number = resolved.extension_number;
+        }
+        changed
+    } else {
+        enums.insert(resolved.entry.name.clone(), resolved);
+        true
+    }
+}
+
+fn expand_module_dependencies(
     vk: &Registry,
     video: &Registry,
-    types: &IndexSet<String>,
-    enums: &mut Vec<ResolvedEnum>,
+    enum_index: &IndexMap<String, IndexedEnum>,
+    modules: &mut [EmitModule],
 ) {
-    let mut seen: IndexSet<_> = enums.iter().map(|entry| entry.entry.name.clone()).collect();
-    for group in video.enum_groups.iter().chain(vk.enum_groups.iter()) {
-        let Some(group_name) = &group.name else {
-            continue;
-        };
-        if !types.contains(group_name) {
-            continue;
+    let mut type_defs: IndexMap<&str, Vec<&TypeDef>> = IndexMap::new();
+    for ty in video.types.iter().chain(vk.types.iter()) {
+        type_defs.entry(&ty.name).or_default().push(ty);
+    }
+    let enum_groups: IndexMap<_, _> = video
+        .enum_groups
+        .iter()
+        .chain(vk.enum_groups.iter())
+        .filter_map(|group| group.name.as_deref().map(|name| (name, group)))
+        .collect();
+    let commands: IndexMap<_, _> = vk
+        .commands
+        .iter()
+        .map(|command| (command.name.as_str(), command))
+        .collect();
+    let bitmasks = bitmask_infos(vk);
+    let bit_enums_to_flags = bit_enum_to_flags(vk, &bitmasks);
+    let mut available_types = IndexMap::new();
+    let mut available_enums = IndexMap::new();
+    for module in modules.iter() {
+        for (name, condition) in &module.types {
+            select::insert_condition(&mut available_types, name, condition.clone());
         }
-        for entry in &group.entries {
-            if seen.insert(entry.name.clone()) {
-                enums.push(ResolvedEnum {
-                    entry: entry.clone(),
-                    group_name: Some(group_name.clone()),
-                    extension_number: None,
+        for resolved in module.enums.values() {
+            select::insert_condition(
+                &mut available_enums,
+                &resolved.entry.name,
+                resolved.condition.clone(),
+            );
+        }
+    }
+
+    for module in modules {
+        loop {
+            let mut type_additions = Vec::new();
+            let mut enum_additions = Vec::new();
+
+            for (name, condition) in module.types.clone() {
+                let Some(defs) = type_defs.get(name.as_str()) else {
+                    continue;
+                };
+                for ty in defs {
+                    if !select::api_matches(ty.api.as_deref()) {
+                        continue;
+                    }
+                    if let Some(alias) = &ty.alias {
+                        add_type_dependency(&mut type_additions, &type_defs, alias, &condition);
+                    }
+                    if let Some(base) = &ty.underlying_type {
+                        add_type_dependency(&mut type_additions, &type_defs, base, &condition);
+                    }
+                    if let Some(decl) = &ty.underlying_decl {
+                        add_decl_dependencies(
+                            &mut type_additions,
+                            &mut enum_additions,
+                            &type_defs,
+                            enum_index,
+                            decl,
+                            &condition,
+                        );
+                    }
+                    for member in &ty.members {
+                        add_decl_dependencies(
+                            &mut type_additions,
+                            &mut enum_additions,
+                            &type_defs,
+                            enum_index,
+                            member,
+                            &condition,
+                        );
+                    }
+                    if let Some(func) = &ty.func {
+                        add_decl_dependencies(
+                            &mut type_additions,
+                            &mut enum_additions,
+                            &type_defs,
+                            enum_index,
+                            &func.proto,
+                            &condition,
+                        );
+                        for param in &func.params {
+                            add_decl_dependencies(
+                                &mut type_additions,
+                                &mut enum_additions,
+                                &type_defs,
+                                enum_index,
+                                param,
+                                &condition,
+                            );
+                        }
+                    }
+                    if let Some(required) = ty.requires.as_deref() {
+                        add_type_dependency(&mut type_additions, &type_defs, required, &condition);
+                    }
+                    if ty.category == "enum" {
+                        if let Some(flags_type) = bit_enums_to_flags.get(&ty.name) {
+                            add_type_dependency(
+                                &mut type_additions,
+                                &type_defs,
+                                flags_type,
+                                &condition,
+                            );
+                        }
+                        add_enum_group_dependencies(
+                            &mut enum_additions,
+                            &enum_groups,
+                            &ty.name,
+                            &condition,
+                        );
+                    }
+                    if ty.category == "bitmask"
+                        && let Some(bits_name) = ty.bitvalues.as_deref().or(ty.requires.as_deref())
+                    {
+                        add_enum_group_dependencies(
+                            &mut enum_additions,
+                            &enum_groups,
+                            bits_name,
+                            &condition,
+                        );
+                    }
+                }
+            }
+
+            for (name, condition) in module.commands.clone() {
+                let command = commands
+                    .get(name.as_str())
+                    .copied()
+                    .unwrap_or_else(|| panic!("unknown command {name}"));
+                let signature = resolve_command_signature(command, &commands);
+                if let Some(proto) = &signature.proto {
+                    add_decl_dependencies(
+                        &mut type_additions,
+                        &mut enum_additions,
+                        &type_defs,
+                        enum_index,
+                        proto,
+                        &condition,
+                    );
+                }
+                for param in &signature.params {
+                    add_decl_dependencies(
+                        &mut type_additions,
+                        &mut enum_additions,
+                        &type_defs,
+                        enum_index,
+                        param,
+                        &condition,
+                    );
+                }
+            }
+
+            for resolved in module.enums.values() {
+                if let Some(group_name) = &resolved.group_name {
+                    add_type_dependency(
+                        &mut type_additions,
+                        &type_defs,
+                        group_name,
+                        &resolved.condition,
+                    );
+                    if let Some(flags_type) = bit_enums_to_flags.get(group_name) {
+                        add_type_dependency(
+                            &mut type_additions,
+                            &type_defs,
+                            flags_type,
+                            &resolved.condition,
+                        );
+                    }
+                }
+                if let Some(alias) = &resolved.entry.alias
+                    && let Some(indexed) = enum_index.get(alias)
+                {
+                    enum_additions.push(ResolvedEnum {
+                        entry: indexed.entry.clone(),
+                        group_name: indexed.group_name.clone(),
+                        extension_number: indexed.extension_number,
+                        condition: resolved.condition.clone(),
+                    });
+                }
+            }
+
+            let mut changed = false;
+            for (name, condition) in type_additions {
+                let valid_condition =
+                    select::FeatureExpr::all([condition.clone(), module.prerequisite.clone()]);
+                if available_types
+                    .get(&name)
+                    .is_some_and(|available| valid_condition.implies(available))
+                {
+                    continue;
+                }
+                changed |= select::insert_condition(&mut module.types, &name, condition.clone());
+                select::insert_condition(&mut available_types, &name, condition);
+            }
+            for resolved in enum_additions {
+                let valid_condition = select::FeatureExpr::all([
+                    resolved.condition.clone(),
+                    module.prerequisite.clone(),
+                ]);
+                if available_enums
+                    .get(&resolved.entry.name)
+                    .is_some_and(|available| valid_condition.implies(available))
+                {
+                    continue;
+                }
+                select::insert_condition(
+                    &mut available_enums,
+                    &resolved.entry.name,
+                    resolved.condition.clone(),
+                );
+                changed |= insert_resolved_enum(&mut module.enums, resolved);
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+}
+
+fn add_type_dependency(
+    additions: &mut Vec<(String, select::FeatureExpr)>,
+    type_defs: &IndexMap<&str, Vec<&TypeDef>>,
+    name: &str,
+    condition: &select::FeatureExpr,
+) {
+    if type_defs.contains_key(name) || is_native(name) {
+        additions.push((name.to_string(), condition.clone()));
+    }
+}
+
+fn add_decl_dependencies(
+    type_additions: &mut Vec<(String, select::FeatureExpr)>,
+    enum_additions: &mut Vec<ResolvedEnum>,
+    type_defs: &IndexMap<&str, Vec<&TypeDef>>,
+    enum_index: &IndexMap<String, IndexedEnum>,
+    decl: &Decl,
+    condition: &select::FeatureExpr,
+) {
+    if !select::api_matches(decl.api.as_deref()) {
+        return;
+    }
+    add_type_dependency(type_additions, type_defs, &decl.base, condition);
+    for dimension in &decl.arrays {
+        for name in dimension.split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_') {
+            if let Some(indexed) = enum_index.get(name) {
+                enum_additions.push(ResolvedEnum {
+                    entry: indexed.entry.clone(),
+                    group_name: indexed.group_name.clone(),
+                    extension_number: indexed.extension_number,
+                    condition: condition.clone(),
                 });
             }
+        }
+    }
+}
+
+fn add_enum_group_dependencies(
+    additions: &mut Vec<ResolvedEnum>,
+    enum_groups: &IndexMap<&str, &crate::registry::EnumGroup>,
+    group_name: &str,
+    condition: &select::FeatureExpr,
+) {
+    let Some(group) = enum_groups.get(group_name).copied() else {
+        return;
+    };
+    for entry in &group.entries {
+        if select::api_matches(entry.api.as_deref()) {
+            additions.push(ResolvedEnum {
+                entry: entry.clone(),
+                group_name: Some(group_name.to_string()),
+                extension_number: None,
+                condition: condition.clone(),
+            });
         }
     }
 }
@@ -1244,7 +1267,7 @@ fn add_owned_enum_groups(
 fn emit_native_types(out: &mut String, ctx: &mut Context) {
     section(out, "Native platform types");
     for (name, ty) in native_types() {
-        if ctx.type_features_opt(name).is_none() {
+        if ctx.type_condition_opt(name).is_none() {
             continue;
         }
         emit_type(out, ctx, name, &format!("pub type {name} = {ty};\n"));
@@ -1256,12 +1279,12 @@ fn emit_define_items(
     out: &mut String,
     ctx: &mut Context,
     registry: &Registry,
-    names: &IndexSet<String>,
+    names: &IndexMap<String, select::FeatureExpr>,
 ) {
     let start = out.len();
     section(out, "Define helpers and constants");
     for ty in &registry.types {
-        if ty.category != "define" || !names.contains(&ty.name) {
+        if ty.category != "define" || !names.contains_key(&ty.name) {
             continue;
         }
         match ty.name.as_str() {
@@ -1406,12 +1429,12 @@ fn emit_type_aliases(
     ctx: &mut Context,
     registry: &Registry,
     is_vk: bool,
-    names: &IndexSet<String>,
+    names: &IndexMap<String, select::FeatureExpr>,
 ) {
     let start = out.len();
     section(out, if is_vk { "Vulkan types" } else { "Video types" });
     for ty in &registry.types {
-        if !names.contains(&ty.name)
+        if !names.contains_key(&ty.name)
             || !select::api_matches(ty.api.as_deref())
             || is_native(&ty.name)
         {
@@ -1523,12 +1546,12 @@ fn emit_rust_enum(out: &mut String, ctx: &mut Context, name: &str) {
         .rust_enums
         .get(name)
         .unwrap_or_else(|| panic!("unknown Rust enum {name}"));
-    emit_cfg(out, ctx.type_features(name), "");
+    emit_cfg(out, ctx.type_condition(name), "");
     out.push_str("#[repr(i32)]\n");
     out.push_str("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n");
     out.push_str(&format!("pub enum {name} {{\n"));
     for variant in &info.variants {
-        emit_cfg(out, &variant.features, "    ");
+        emit_nested_cfg(out, &variant.condition, ctx.type_condition(name), "    ");
         out.push_str(&format!("    {} = {},\n", variant.name, variant.value));
     }
     out.push_str("}\n");
@@ -1585,7 +1608,7 @@ fn emit_bitflags_type(out: &mut String, ctx: &mut Context, registry: &Registry, 
         return;
     }
 
-    emit_cfg(out, ctx.type_features(&ty.name), "");
+    emit_cfg(out, ctx.type_condition(&ty.name), "");
     out.push_str("crate::bitflags::bitflags! {\n");
     out.push_str("    #[repr(transparent)]\n");
     out.push_str("    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n");
@@ -1610,7 +1633,12 @@ fn emit_bitflags_type(out: &mut String, ctx: &mut Context, registry: &Registry, 
                 .map(|constant| constant.assoc_name.as_str())
                 .unwrap_or_else(|| panic!("unknown flag constant {}", entry.name));
             let value = bitflag_bits_value(ctx, entry, Some(bits_name), None, Some(&ty.name));
-            emit_cfg(out, ctx.enum_features(&entry.name), "        ");
+            emit_nested_cfg(
+                out,
+                ctx.enum_condition(&entry.name),
+                ctx.type_condition(&ty.name),
+                "        ",
+            );
             out.push_str(&format!("        const {assoc_name} = {value};\n"));
         }
     }
@@ -1649,10 +1677,14 @@ fn emit_handle(out: &mut String, ctx: &mut Context, ty: &TypeDef) {
     }
 }
 
-fn emit_enum_constants(out: &mut String, ctx: &mut Context, enums: &[ResolvedEnum]) {
+fn emit_enum_constants(
+    out: &mut String,
+    ctx: &mut Context,
+    enums: &IndexMap<String, ResolvedEnum>,
+) {
     let start = out.len();
     section(out, "Constants");
-    for required in enums {
+    for required in enums.values() {
         if ctx.flag_constants.contains_key(&required.entry.name) {
             emit_bitflag_extension_entry(
                 out,
@@ -1723,7 +1755,7 @@ fn emit_bitflag_extension_entry(
         extension_number,
         Some(&constant.flags_type),
     );
-    emit_cfg(out, ctx.enum_features(&entry.name), "");
+    emit_cfg(out, ctx.enum_condition(&entry.name), "");
     out.push_str(&format!("impl {} {{\n", constant.flags_type));
     out.push_str(&format!(
         "    pub const {}: Self = Self::from_bits_retain({value});\n",
@@ -1737,7 +1769,7 @@ fn emit_records(
     ctx: &mut Context,
     registry: &Registry,
     is_vk: bool,
-    names: &IndexSet<String>,
+    names: &IndexMap<String, select::FeatureExpr>,
 ) {
     let start = out.len();
     section(
@@ -1749,7 +1781,7 @@ fn emit_records(
         },
     );
     for ty in &registry.types {
-        if !names.contains(&ty.name)
+        if !names.contains_key(&ty.name)
             || !select::api_matches(ty.api.as_deref())
             || ty.alias.is_some()
         {
@@ -1766,13 +1798,13 @@ fn emit_records(
         }
 
         if ty.category == "struct" {
-            emit_cfg(out, ctx.type_features(&ty.name), "");
+            emit_cfg(out, ctx.type_condition(&ty.name), "");
             out.push_str("#[repr(C)]\n#[derive(Copy, Clone)]\n");
             out.push_str(&format!("pub struct {} {{\n", ty.name));
             emit_fields(out, ctx, ty);
             out.push_str("}\n");
         } else {
-            emit_cfg(out, ctx.type_features(&ty.name), "");
+            emit_cfg(out, ctx.type_condition(&ty.name), "");
             out.push_str("#[repr(C)]\n#[derive(Copy, Clone)]\n");
             out.push_str(&format!("pub union {} {{\n", ty.name));
             emit_fields(out, ctx, ty);
@@ -1835,12 +1867,12 @@ fn emit_func_pointers(
     out: &mut String,
     ctx: &mut Context,
     registry: &Registry,
-    names: &IndexSet<String>,
+    names: &IndexMap<String, select::FeatureExpr>,
 ) {
     let start = out.len();
     section(out, "Callback function pointers");
     for ty in &registry.types {
-        if !names.contains(&ty.name)
+        if !names.contains_key(&ty.name)
             || ty.category != "funcpointer"
             || !select::api_matches(ty.api.as_deref())
         {
@@ -1879,7 +1911,7 @@ fn emit_command_pointers(
     out: &mut String,
     ctx: &mut Context,
     vk: &Registry,
-    selected_commands: &IndexSet<String>,
+    selected_commands: &IndexMap<String, select::FeatureExpr>,
 ) {
     let start = out.len();
     section(out, "Vulkan command function pointers");
@@ -1889,7 +1921,7 @@ fn emit_command_pointers(
         .map(|command| (command.name.as_str(), command))
         .collect();
     for command in &vk.commands {
-        if !selected_commands.contains(&command.name)
+        if !selected_commands.contains_key(&command.name)
             || !select::api_matches(command.api.as_deref())
         {
             continue;
@@ -2101,7 +2133,7 @@ fn emit_loader_struct(
     out.push_str(&format!("    pub struct {struct_name} {{\n"));
     for command in struct_commands {
         let pfn = format!("PFN_{}", command.name);
-        emit_cfg(out, ctx.type_features(&pfn), "        ");
+        emit_cfg(out, ctx.type_condition(&pfn), "        ");
         out.push_str(&format!("        pub {}: Option<{pfn}>,\n", command.name));
     }
     out.push_str("    }\n\n");
@@ -2206,7 +2238,7 @@ fn emit_loader_load_field(
     direct_value: Option<&str>,
 ) {
     let pfn = format!("PFN_{}", command.name);
-    emit_cfg(out, ctx.type_features(&pfn), "            ");
+    emit_cfg(out, ctx.type_condition(&pfn), "            ");
     if let Some(value) = direct_value.filter(|_| command.name == "vkGetInstanceProcAddr") {
         out.push_str(&format!("            {}: Some({value}),\n", command.name));
     } else {
@@ -2229,7 +2261,7 @@ fn emit_loader_method(
     let params = params(ctx, &signature.params);
     let args = call_args(&signature.params);
 
-    emit_cfg(out, ctx.type_features(&pfn), "        ");
+    emit_cfg(out, ctx.type_condition(&pfn), "        ");
     if params.is_empty() {
         out.push_str(&format!(
             "        pub unsafe fn {}(&self) -> {ret} {{\n",
@@ -2577,42 +2609,45 @@ fn is_float_literal(value: &str) -> bool {
     !lower.starts_with("0x") && (value.contains('.') || value.contains('e') || value.contains('E'))
 }
 
-fn emit_cfg(out: &mut String, features: &IndexSet<String>, indent: &str) {
-    match features.len() {
-        0 => panic!("attempted to emit item without feature owners"),
-        1 => {
-            let feature = features.iter().next().unwrap();
-            out.push_str(&format!("{indent}#[cfg(feature = \"{feature}\")]\n"));
-        }
-        _ => {
-            let conditions = features
-                .iter()
-                .map(|feature| format!("feature = \"{feature}\""))
-                .collect::<Vec<_>>()
-                .join(", ");
-            out.push_str(&format!("{indent}#[cfg(any({conditions}))]\n"));
-        }
+fn emit_cfg(out: &mut String, condition: &select::FeatureExpr, indent: &str) {
+    assert!(
+        !condition.is_false(),
+        "attempted to emit item with an impossible feature condition"
+    );
+    if *condition != select::FeatureExpr::True {
+        out.push_str(&format!("{indent}#[cfg({})]\n", condition.cfg_expr()));
+    }
+}
+
+fn emit_nested_cfg(
+    out: &mut String,
+    condition: &select::FeatureExpr,
+    parent: &select::FeatureExpr,
+    indent: &str,
+) {
+    if !parent.implies(condition) {
+        emit_cfg(out, condition, indent);
     }
 }
 
 fn emit_const(out: &mut String, ctx: &mut Context, name: &str, ty: &str, value: &str) {
     if ctx.emitted_consts.insert(name.to_string()) {
         ctx.const_types.insert(name.to_string(), ty.to_string());
-        emit_cfg(out, ctx.const_features(name), "");
+        emit_cfg(out, ctx.const_condition(name), "");
         out.push_str(&format!("pub const {name}: {ty} = {value};\n"));
     }
 }
 
 fn emit_define_fn(out: &mut String, ctx: &mut Context, name: &str, text: &str) {
     if ctx.emitted_consts.insert(name.to_string()) {
-        emit_cfg(out, ctx.const_features(name), "");
+        emit_cfg(out, ctx.const_condition(name), "");
         out.push_str(text);
     }
 }
 
 fn emit_type(out: &mut String, ctx: &mut Context, name: &str, text: &str) {
     if ctx.emitted_types.insert(name.to_string()) {
-        emit_cfg(out, ctx.type_features(name), "");
+        emit_cfg(out, ctx.type_condition(name), "");
         out.push_str(text);
     }
 }
@@ -2729,6 +2764,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn propagates_promoted_and_conditional_ownership() {
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let vk = Registry::load(manifest_dir.join("../spec/vk.xml").to_str().unwrap());
+        let video = Registry::load(manifest_dir.join("../spec/video.xml").to_str().unwrap());
+        let selection = select::select_vulkan(&vk, &video);
+        let enum_index = enum_index(&vk, &video, &selection);
+        let mut modules = emit_modules(&selection, &enum_index);
+        expand_module_dependencies(&vk, &video, &enum_index, &mut modules);
+        let ctx = Context::new(&vk, &video, &modules);
+
+        let maintenance5 = select::FeatureExpr::feature("vk_khr_maintenance5");
+        assert!(maintenance5.implies(ctx.type_condition("VkPipelineCreateFlags2")));
+        assert!(maintenance5.implies(ctx.type_condition("VkPipelineCreateFlags2CreateInfo")));
+
+        let maintenance11_with_extended_flags = select::FeatureExpr::all([
+            select::FeatureExpr::feature("vk_khr_maintenance11"),
+            select::FeatureExpr::feature("vk_khr_extended_flags"),
+        ]);
+        let image_flag =
+            ctx.enum_condition("VK_IMAGE_CREATE_2_ALIAS_SINGLE_LAYER_DESCRIPTOR_BIT_KHR");
+        assert!(maintenance11_with_extended_flags.implies(image_flag));
+        assert!(
+            !maintenance11_with_extended_flags
+                .implies(ctx.enum_condition("VK_SHADER_CREATE_INDEPENDENT_SETS_BIT_KHR"))
+        );
+    }
+
+    #[test]
     fn translates_c_constants() {
         assert_eq!(rust_const_expr("(~0U)"), "u32::MAX");
         assert_eq!(rust_const_expr("1000.0F"), "1000.0f32");
@@ -2814,6 +2877,7 @@ mod tests {
         let mut seen_values = IndexMap::new();
         let mut enum_widths = IndexMap::new();
         enum_widths.insert("VkResult".to_string(), "i32");
+        let condition = select::FeatureExpr::feature("core_1_0");
 
         insert_rust_enum_variant(
             &mut infos,
@@ -2824,7 +2888,7 @@ mod tests {
             "VkResult",
             &enum_entry("VK_SUCCESS", Some("0"), None),
             None,
-            "core_1_0",
+            &condition,
         );
         insert_rust_enum_variant(
             &mut infos,
@@ -2835,7 +2899,7 @@ mod tests {
             "VkResult",
             &enum_entry("VK_SUCCESS_ALIAS", None, Some("VK_SUCCESS")),
             None,
-            "core_1_0",
+            &condition,
         );
 
         let variants = &infos.get("VkResult").unwrap().variants;

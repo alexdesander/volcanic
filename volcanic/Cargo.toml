@@ -125,6 +125,7 @@ everything = [
     "vk_ext_sampler_filter_minmax",
     "vk_khr_storage_buffer_storage_class",
     "vk_amd_gpu_shader_int16",
+    "vk_amd_gpa_interface",
     "vk_amdx_shader_enqueue",
     "vk_ext_descriptor_heap",
     "vk_amd_mixed_attachment_samples",
@@ -160,6 +161,7 @@ everything = [
     "vk_ext_filter_cubic",
     "vk_qcom_render_pass_shader_resolve",
     "vk_qcom_cooperative_matrix_conversion",
+    "vk_qcom_elapsed_timer_query",
     "vk_ext_global_priority",
     "vk_khr_shader_subgroup_extended_types",
     "vk_khr_8bit_storage",
@@ -266,6 +268,9 @@ everything = [
     "vk_nv_device_diagnostics_config",
     "vk_qcom_render_pass_store_ops",
     "vk_qcom_queue_perf_hint",
+    "vk_qcom_image_processing3",
+    "vk_qcom_shader_multiple_wait_queues",
+    "vk_ext_shader_split_barrier",
     "vk_nv_cuda_kernel_launch",
     "vk_qcom_tile_shading",
     "vk_nv_low_latency",
@@ -427,6 +432,7 @@ everything = [
     "vk_khr_maintenance7",
     "vk_nv_shader_atomic_float16_vector",
     "vk_ext_shader_replicated_composites",
+    "vk_arm_tensor_controls",
     "vk_ext_shader_float8",
     "vk_nv_ray_tracing_validation",
     "vk_nv_cluster_acceleration_structure",
@@ -445,6 +451,8 @@ everything = [
     "vk_huawei_hdr_vivid",
     "vk_nv_cooperative_matrix2",
     "vk_arm_pipeline_opacity_micromap",
+    "vk_khr_video_encode_feedback2",
+    "vk_img_filter_linear_2d",
     "vk_ext_external_memory_metal",
     "vk_khr_depth_clamp_zero_one",
     "vk_arm_performance_counters_by_region",
@@ -454,9 +462,11 @@ everything = [
     "vk_valve_fragment_density_map_layered",
     "vk_khr_robustness2",
     "vk_nv_present_metering",
+    "vk_ext_multisampled_render_to_swapchain",
     "vk_ext_fragment_density_map_offset",
     "vk_ext_zero_initialize_device_memory",
     "vk_khr_present_mode_fifo_latest_ready",
+    "vk_khr_opacity_micromap",
     "vk_ext_shader_64bit_indexing",
     "vk_ext_custom_resolve",
     "vk_qcom_data_graph_model",
@@ -466,10 +476,17 @@ everything = [
     "vk_sec_pipeline_cache_incremental_mode",
     "vk_ext_shader_uniform_buffer_unsized_array",
     "vk_nv_compute_occupancy_priority",
+    "vk_khr_maintenance11",
     "vk_ext_shader_subgroup_partitioned",
     "vk_sec_ubm_surface",
+    "vk_khr_extended_flags",
+    "vk_ext_shader_ocp_microscaling_types",
     "vk_valve_shader_mixed_float_dot_product",
+    "vk_sec_throttle_hint",
+    "vk_arm_data_graph_neural_accelerator_statistics",
     "vk_ext_primitive_restart_index",
+    "vk_ext_image_tiling_control",
+    "vk_nv_cooperative_matrix_decode_vector",
     "vulkan_video_codecs_common",
     "vulkan_video_codec_h264std",
     "vulkan_video_codec_h264std_decode",
@@ -600,6 +617,7 @@ vk_android_external_memory_android_hardware_buffer = []
 vk_ext_sampler_filter_minmax = []
 vk_khr_storage_buffer_storage_class = []
 vk_amd_gpu_shader_int16 = []
+vk_amd_gpa_interface = []
 vk_amdx_shader_enqueue = []
 vk_ext_descriptor_heap = []
 vk_amd_mixed_attachment_samples = []
@@ -635,6 +653,7 @@ vk_khr_draw_indirect_count = []
 vk_ext_filter_cubic = []
 vk_qcom_render_pass_shader_resolve = []
 vk_qcom_cooperative_matrix_conversion = []
+vk_qcom_elapsed_timer_query = []
 vk_ext_global_priority = []
 vk_khr_shader_subgroup_extended_types = []
 vk_khr_8bit_storage = []
@@ -741,6 +760,9 @@ vk_khr_video_encode_queue = []
 vk_nv_device_diagnostics_config = []
 vk_qcom_render_pass_store_ops = []
 vk_qcom_queue_perf_hint = []
+vk_qcom_image_processing3 = []
+vk_qcom_shader_multiple_wait_queues = []
+vk_ext_shader_split_barrier = []
 vk_nv_cuda_kernel_launch = []
 vk_qcom_tile_shading = []
 vk_nv_low_latency = []
@@ -902,6 +924,7 @@ vk_nv_command_buffer_inheritance = []
 vk_khr_maintenance7 = []
 vk_nv_shader_atomic_float16_vector = []
 vk_ext_shader_replicated_composites = []
+vk_arm_tensor_controls = []
 vk_ext_shader_float8 = []
 vk_nv_ray_tracing_validation = []
 vk_nv_cluster_acceleration_structure = []
@@ -920,6 +943,8 @@ vk_ohos_surface = []
 vk_huawei_hdr_vivid = []
 vk_nv_cooperative_matrix2 = []
 vk_arm_pipeline_opacity_micromap = []
+vk_khr_video_encode_feedback2 = []
+vk_img_filter_linear_2d = []
 vk_ext_external_memory_metal = []
 vk_khr_depth_clamp_zero_one = []
 vk_arm_performance_counters_by_region = []
@@ -929,9 +954,11 @@ vk_arm_format_pack = []
 vk_valve_fragment_density_map_layered = []
 vk_khr_robustness2 = []
 vk_nv_present_metering = []
+vk_ext_multisampled_render_to_swapchain = []
 vk_ext_fragment_density_map_offset = []
 vk_ext_zero_initialize_device_memory = []
 vk_khr_present_mode_fifo_latest_ready = []
+vk_khr_opacity_micromap = []
 vk_ext_shader_64bit_indexing = []
 vk_ext_custom_resolve = []
 vk_qcom_data_graph_model = []
@@ -941,10 +968,17 @@ vk_ext_shader_long_vector = []
 vk_sec_pipeline_cache_incremental_mode = []
 vk_ext_shader_uniform_buffer_unsized_array = []
 vk_nv_compute_occupancy_priority = []
+vk_khr_maintenance11 = []
 vk_ext_shader_subgroup_partitioned = []
 vk_sec_ubm_surface = []
+vk_khr_extended_flags = []
+vk_ext_shader_ocp_microscaling_types = []
 vk_valve_shader_mixed_float_dot_product = []
+vk_sec_throttle_hint = []
+vk_arm_data_graph_neural_accelerator_statistics = []
 vk_ext_primitive_restart_index = []
+vk_ext_image_tiling_control = []
+vk_nv_cooperative_matrix_decode_vector = []
 vulkan_video_codecs_common = []
 vulkan_video_codec_h264std = []
 vulkan_video_codec_h264std_decode = []
