@@ -476,7 +476,9 @@ everything = [
     "vk_sec_pipeline_cache_incremental_mode",
     "vk_ext_shader_uniform_buffer_unsized_array",
     "vk_nv_compute_occupancy_priority",
+    "vk_khr_pipeline_library_group_handles",
     "vk_khr_maintenance11",
+    "vk_ext_cooperative_matrix_maintenance1",
     "vk_ext_shader_subgroup_partitioned",
     "vk_sec_ubm_surface",
     "vk_khr_extended_flags",
@@ -487,6 +489,8 @@ everything = [
     "vk_ext_primitive_restart_index",
     "vk_ext_image_tiling_control",
     "vk_nv_cooperative_matrix_decode_vector",
+    "vk_nv_private_data_base_handle",
+    "vk_valve_buffer_device_address_allocation_alignment",
     "vulkan_video_codecs_common",
     "vulkan_video_codec_h264std",
     "vulkan_video_codec_h264std_decode",
@@ -968,7 +972,9 @@ vk_ext_shader_long_vector = []
 vk_sec_pipeline_cache_incremental_mode = []
 vk_ext_shader_uniform_buffer_unsized_array = []
 vk_nv_compute_occupancy_priority = []
+vk_khr_pipeline_library_group_handles = []
 vk_khr_maintenance11 = []
+vk_ext_cooperative_matrix_maintenance1 = []
 vk_ext_shader_subgroup_partitioned = []
 vk_sec_ubm_surface = []
 vk_khr_extended_flags = []
@@ -979,6 +985,8 @@ vk_arm_data_graph_neural_accelerator_statistics = []
 vk_ext_primitive_restart_index = []
 vk_ext_image_tiling_control = []
 vk_nv_cooperative_matrix_decode_vector = []
+vk_nv_private_data_base_handle = []
+vk_valve_buffer_device_address_allocation_alignment = []
 vulkan_video_codecs_common = []
 vulkan_video_codec_h264std = []
 vulkan_video_codec_h264std_decode = []
@@ -991,3 +999,7 @@ vulkan_video_codec_vp9std_decode = []
 vulkan_video_codec_av1std = []
 vulkan_video_codec_av1std_decode = []
 vulkan_video_codec_av1std_encode = []
+
+[[example]]
+name = "version"
+required-features = ["loader", "core_1_1"]

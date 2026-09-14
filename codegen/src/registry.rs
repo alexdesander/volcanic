@@ -85,16 +85,25 @@ pub struct Extension {
 pub struct Require {
     pub api: Option<String>,
     pub depends: Option<String>,
-    pub _types: Vec<String>,
+    pub types: Vec<String>,
     pub commands: Vec<String>,
     pub enums: Vec<EnumEntry>,
 }
 
 impl Registry {
-    pub fn load(path: &str) -> Self {
-        let xml = std::fs::read_to_string(path).unwrap();
-        let doc = roxmltree::Document::parse(&xml).unwrap();
+    pub fn load(path: impl AsRef<std::path::Path>) -> crate::Result<Self> {
+        let path = path.as_ref();
+        let xml = std::fs::read_to_string(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        Self::parse(&xml).map_err(|error| format!("{}: {error}", path.display()).into())
+    }
+
+    fn parse(xml: &str) -> crate::Result<Self> {
+        let doc = roxmltree::Document::parse(xml)?;
         let root = doc.root_element();
+        if !root.has_tag_name("registry") {
+            return Err("expected a <registry> root element".into());
+        }
 
         let mut types = Vec::new();
         for node in root
@@ -133,13 +142,13 @@ impl Registry {
             extensions.push(parse_extension(node));
         }
 
-        Self {
+        Ok(Self {
             types,
             enum_groups,
             commands,
             features,
             extensions,
-        }
+        })
     }
 }
 
@@ -300,7 +309,7 @@ fn parse_require(node: roxmltree::Node<'_, '_>) -> Require {
     Require {
         api: node.attribute("api").map(ToOwned::to_owned),
         depends: node.attribute("depends").map(ToOwned::to_owned),
-        _types: node
+        types: node
             .children()
             .filter(|n| n.has_tag_name("type"))
             .filter_map(|n| n.attribute("name").map(ToOwned::to_owned))

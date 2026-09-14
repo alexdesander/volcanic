@@ -396,7 +396,7 @@ fn add_require(
     if condition.is_false() {
         return;
     }
-    for name in &require._types {
+    for name in &require.types {
         insert_condition(&mut module.types, name, condition.clone());
     }
     for name in &require.commands {
@@ -467,6 +467,12 @@ impl<'a> Parser<'a> {
     fn parse(mut self) -> FeatureExpr {
         let value = self.expr();
         self.skip_ws();
+        assert_eq!(
+            self.pos,
+            self.input.len(),
+            "unexpected dependency token at byte {}",
+            self.pos
+        );
         value
     }
 
@@ -495,9 +501,8 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
                 let value = self.expr();
                 self.skip_ws();
-                if self.peek() == Some(b')') {
-                    self.pos += 1;
-                }
+                assert_eq!(self.peek(), Some(b')'), "unclosed dependency group");
+                self.pos += 1;
                 value
             }
             Some(b'!') => {
@@ -521,6 +526,7 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
+        assert!(self.pos > start, "expected dependency name at byte {start}");
         std::str::from_utf8(&self.input[start..self.pos]).unwrap()
     }
 
@@ -553,6 +559,17 @@ fn symbol_expr(symbol: &str, known_features: &IndexSet<String>) -> FeatureExpr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_malformed_dependencies() {
+        let known = IndexSet::from(["a".into(), "b".into()]);
+        for input in ["", "A+", "(A", "A)", "A B", "A|B", "A,,B"] {
+            assert!(
+                std::panic::catch_unwind(|| dependency_expr(Some(input), &known)).is_err(),
+                "accepted {input:?}"
+            );
+        }
+    }
 
     #[test]
     fn parses_depends_left_to_right() {
@@ -588,8 +605,8 @@ mod tests {
     #[test]
     fn keeps_conditions_on_extension_require_blocks() {
         let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let vk = Registry::load(manifest_dir.join("../spec/vk.xml").to_str().unwrap());
-        let video = Registry::load(manifest_dir.join("../spec/video.xml").to_str().unwrap());
+        let vk = Registry::load(manifest_dir.join("../spec/vk.xml")).unwrap();
+        let video = Registry::load(manifest_dir.join("../spec/video.xml")).unwrap();
         let selection = select_vulkan(&vk, &video);
         let maintenance11 = selection
             .modules

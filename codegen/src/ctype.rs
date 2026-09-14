@@ -69,58 +69,30 @@ enum State {
 }
 
 fn pointer_levels(base_const: bool, after_type: &str) -> Vec<bool> {
-    let chars: Vec<char> = after_type.chars().collect();
-    let mut star_positions = Vec::new();
-    for (i, ch) in chars.iter().enumerate() {
-        if *ch == '*' {
-            star_positions.push(i);
-        }
-    }
-    if star_positions.is_empty() {
-        return Vec::new();
-    }
-
-    let mut const_after_star = Vec::new();
-    for (idx, pos) in star_positions.iter().enumerate() {
-        let end = star_positions.get(idx + 1).copied().unwrap_or(chars.len());
-        let segment: String = chars[pos + 1..end].iter().collect();
-        const_after_star.push(segment.split_whitespace().any(|part| part == "const"));
-    }
-
     let mut levels = Vec::new();
-    for idx in 0..star_positions.len() {
-        let pointee_const = if idx == 0 {
-            base_const
-        } else {
-            const_after_star[idx - 1]
-        };
+    let mut pointee_const = base_const;
+    for segment in after_type.split('*').skip(1) {
         levels.push(pointee_const);
+        pointee_const = segment.split_whitespace().any(|part| part == "const");
     }
     levels
 }
 
 fn parse_arrays(after_name: &str) -> Vec<String> {
     let mut arrays = Vec::new();
-    let bytes = after_name.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'[' {
-            let start = i + 1;
-            let mut end = start;
-            while end < bytes.len() && bytes[end] != b']' {
-                end += 1;
-            }
-            arrays.push(after_name[start..end].trim().to_string());
-            i = end;
-        }
-        i += 1;
+    let mut rest = after_name;
+    while let Some((_, suffix)) = rest.split_once('[') {
+        let (dimension, suffix) = suffix.split_once(']').expect("unclosed array dimension");
+        assert!(!dimension.trim().is_empty(), "empty array dimension");
+        arrays.push(dimension.trim().to_string());
+        rest = suffix;
     }
     arrays
 }
 
 fn parse_bit_width(after_name: &str) -> Option<u32> {
     let (_, rhs) = after_name.split_once(':')?;
-    rhs.split_whitespace().next().unwrap().parse().ok()
+    Some(rhs.trim().parse().expect("invalid bitfield width"))
 }
 
 #[cfg(test)]
@@ -130,6 +102,17 @@ mod tests {
     fn decl(xml: &str) -> Decl {
         let doc = roxmltree::Document::parse(xml).unwrap();
         parse_decl(doc.root_element())
+    }
+
+    #[test]
+    fn rejects_malformed_declarations() {
+        for suffix in ["[4", "[]", ":", ": nope"] {
+            let xml = format!("<member><type>uint32_t</type> <name>value</name>{suffix}</member>");
+            assert!(
+                std::panic::catch_unwind(|| decl(&xml)).is_err(),
+                "accepted {suffix:?}"
+            );
+        }
     }
 
     #[test]

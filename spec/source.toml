@@ -1,0 +1,15 @@
+version = "1.4.362"
+headers_tag = "v1.4.362"
+docs_commit = "f84d432d5b8912362f96f581f29bbc4f3c8c7843"
+
+[files."vk.xml"]
+url = "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.4.362/registry/vk.xml"
+sha256 = "cf31c965cf6e788697139601da0c7e02a75a9b6c7ac764e7641f5521ffd9da06"
+
+[files."video.xml"]
+url = "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.4.362/registry/video.xml"
+sha256 = "d018b914014c06605e367a3b929670511e6f6de2f225c405a8b5e2d912408b76"
+
+[files."registry.rnc"]
+url = "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/f84d432d5b8912362f96f581f29bbc4f3c8c7843/xml/registry.rnc"
+sha256 = "b4d366c6c8a7a461ba09ba57d2fa082e079dd9c484f10cd39f3ce7c2814ff748"
